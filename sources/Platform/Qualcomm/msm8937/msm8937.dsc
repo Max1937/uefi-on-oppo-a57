@@ -55,7 +55,7 @@
   gEmbeddedTokenSpaceGuid.PcdPrePiCpuIoSize|44
 
   gQcomTokenSpaceGuid.PcdUefiMemPoolBase|0xA0000000          # DXE Heap base
-  gQcomTokenSpaceGuid.PcdUefiMemPoolSize|0x10000000          # 256 MiB
+  gQcomTokenSpaceGuid.PcdUefiMemPoolSize|0x60000000          # 1.5 GiB (match mido)
   gQcomTokenSpaceGuid.PcdMipiFrameBufferAddress|0x90001000   # lk2nd cont_splash base (verified from lk2nd log)
 
   gArmPlatformTokenSpaceGuid.PcdCoreCount|8
