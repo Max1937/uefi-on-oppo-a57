@@ -48,9 +48,11 @@ PrePiMain(
   // Architecture-specific initialization
   // Enable Floating Point
   ArmEnableVFP();
+  A57LogStage (50);
   DEBUG((EFI_D_ERROR, "[a57] M1 vfp ok\n"));
 
   if (ArmReadCurrentEL() == AARCH64_EL2) {
+    A57LogStage (51);
     DEBUG((EFI_D_ERROR, "[a57] M2 at EL2, setting HCR/CnthCtl\n"));
     // Trap General Exceptions. All exceptions that would be routed to EL1 are routed to EL2
     ArmWriteHcr(ARM_HCR_TGE);
@@ -61,11 +63,13 @@ PrePiMain(
        Disable event stream as it is not in use at this stage
     */
     ArmWriteCntHctl(CNTHCTL_EL2_EL1PCTEN | CNTHCTL_EL2_EL1PCEN);
+    A57LogStage (52);
     DEBUG((EFI_D_ERROR, "[a57] M3 hcr/cnthctl ok\n"));
   }
 
   /* Enable program flow prediction, if supported */
   ArmEnableBranchPrediction();
+  A57LogStage (53);
   DEBUG((EFI_D_ERROR, "[a57] M4 branchpred ok\n"));
 
   // Declare UEFI region
@@ -77,6 +81,7 @@ PrePiMain(
 
   DEBUG(
       (EFI_D_ERROR,
+       A57LogStage (54);
        "[a57] M5 mem: base=0x%llx size=0x%llx pool=0x%llx poolsz=0x%llx stack=0x%llx stacksz=0x%llx\n",
        (UINT64)MemoryBase, (UINT64)MemorySize, (UINT64)UefiMemoryBase,
        (UINT64)UefiMemorySize, (UINT64)(UINTN)StackBase, (UINT64)StackSize));
@@ -85,17 +90,21 @@ PrePiMain(
   HobList = HobConstructor(
       (VOID *)UefiMemoryBase, UefiMemorySize, (VOID *)UefiMemoryBase,
       StackBase);
+  A57LogStage (55);
   DEBUG((EFI_D_ERROR, "[a57] M6 hob ok\n"));
 
   PrePeiSetHobList (HobList);
 
   // Invalidate cache
+  A57LogStage (56);
   DEBUG((EFI_D_ERROR, "[a57] M7 invalidating FD cache\n"));
   InvalidateDataCacheRange(
       (VOID *)(UINTN)PcdGet64(PcdFdBaseAddress), PcdGet32(PcdFdSize));
+  A57LogStage (57);
   DEBUG((EFI_D_ERROR, "[a57] M8 cache invalidated\n"));
 
   // Initialize MMU
+  A57LogStage (58);
   DEBUG((EFI_D_ERROR, "[a57] M9 MemoryPeim in\n"));
   Status = MemoryPeim(UefiMemoryBase, UefiMemorySize);
   A57LogStage (Status == 0 ? 13 : 12);
@@ -112,6 +121,7 @@ PrePiMain(
   SetBootMode (BOOT_WITH_DEFAULT_SETTINGS);
 
   // Initialize Platform HOBs (CpuHob and FvHob)
+  A57LogStage (59);
   DEBUG((EFI_D_ERROR, "[a57] M11 PlatformPeim in\n"));
   Status = PlatformPeim();
   A57LogStage (14);
@@ -122,11 +132,14 @@ PrePiMain(
   // PERF_START (NULL, "PEI", NULL, StartTimeStamp);
 
   // SEC phase needs to run library constructors by hand.
+  A57LogStage (60);
   DEBUG((EFI_D_ERROR, "[a57] M13 constructors in\n"));
   ProcessLibraryConstructorList();
+  A57LogStage (61);
   DEBUG((EFI_D_ERROR, "[a57] M14 constructors out\n"));
 
   // Assume the FV that contains the SEC (our code) also contains a compressed FV.
+  A57LogStage (62);
   DEBUG((EFI_D_ERROR, "[a57] M15 DecompressFirstFv in\n"));
   Status = DecompressFirstFv();
   A57LogStage (15);
