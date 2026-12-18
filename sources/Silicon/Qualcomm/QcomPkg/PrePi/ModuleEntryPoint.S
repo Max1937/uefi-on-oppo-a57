@@ -77,7 +77,15 @@ _SetupExceptionVector:
   mrs     x4, mpidr_el1
   and     x4, x4, #0xFFFF
   lsr     x4, x4, #8
-  cbnz    x4, SecondaryCpuEntry
+  /*
+   * [a57] MSM8937/MSM8940 is dual-cluster; lk2nd hands off on the boot CPU
+   * which may be cluster 1 (affinity1=1). The stock check treats any
+   * non-zero affinity1 as secondary and jumps to SecondaryCpuEntry, which
+   * immediately ASSERT(FALSE)s. At handoff only the boot CPU is running,
+   * so force the primary path unconditionally.
+   */
+  // cbnz    x4, SecondaryCpuEntry
+  nop
   A57_EARLY_LOG 30
 
   ldr x1, dead
