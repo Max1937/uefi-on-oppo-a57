@@ -43,15 +43,46 @@ _StackSize:
 	/* Image Size */
 	.quad UEFI_SIZE
 
+/*
+ * A57 boot stage log.
+ *
+ * The log lives at 0xBFFF8000, the area lk2nd uses for its ramoops
+ * (scratch 0xA0100000 + 511 MiB - 512 KiB). lk2nd can dump it after a
+ * reset with:
+ *
+ *   fastboot oem ramoops raw
+ *   fastboot get_staged ramoops.bin
+ *
+ * Layout (64-bit words):
+ *   0xBFFF8000 : magic "A57LOG01"
+ *   0xBFFF8008 : last stage number
+ *
+ * Stage numbers:
+ *   1 BootShim entered       2 copy to UEFI_BASE done
+ *   3 about to jump to FD    4+ PrePi/Platform phases (C code)
+ *
+ * The write is followed by a cache clean so it survives the watchdog
+ * reset that may follow a crash.
+ */
+.macro A57_LOG value
+	movz	x9, #0xBFFF, lsl #16
+	movk	x9, #0x8000
+	movz	x13, #0x3541
+	movk	x13, #0x4C37, lsl #16
+	movk	x13, #0x474F, lsl #32
+	movk	x13, #0x3130, lsl #48
+	str	x13, [x9]		/* "A57LOG01" at +0x00 */
+	movz	x14, #\value
+	str	x14, [x9, #8]		/* stage at +0x08 */
+	dc	civac, x9
+.endm
+
 _Start:
+	A57_LOG 1
+
 	/*
-	 * a57 visual checkpoint #1  (light grey band)
-	 *
-	 * Fill 0x90001000..0x90009140 of the lk2nd contiguous-splash buffer.
-	 * Deliberately small (33 KiB, ~10 scanlines at 24bpp/stride 3240):
-	 * this exact range is known to execute and be visible on this panel.
-	 * 0x80808080 has all bytes equal so it renders as flat grey at either
-	 * 24bpp or 32bpp.
+	 * A57 visual checkpoint #1 (light grey band) - only visible if the
+	 * display happens to be scanning.
 	 */
 	movz	x10, #0x9000, lsl #16
 	movk	x10, #0x1000
@@ -77,9 +108,10 @@ _CopyLoop:
 	b.ne	_CopyLoop
 	ldr	x5, _StackBase
 
+	A57_LOG 2
+
 	/*
-	 * a57 visual checkpoint #2  (dark grey band, same small range)
-	 * The FD has been copied to UEFI_BASE and we are about to jump to PrePi.
+	 * A57 visual checkpoint #2 (dark grey band).
 	 */
 	movz	x10, #0x9000, lsl #16
 	movk	x10, #0x1000
@@ -93,6 +125,7 @@ _HeartbeatCopied:
 	b.lo	_HeartbeatCopied
 
 _Entry:
+	A57_LOG 3
 	br	x5
 
 _Dead:
