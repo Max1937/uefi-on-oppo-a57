@@ -99,18 +99,15 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
   UINT8 MemGB = 4;
   fdt *Fdt;
 
+  /*
+   * [a57] lk2nd hands off a small 1276-byte AArch32 DTB. Parsing it here
+   * with FdtParserLib hangs in MemoryPeim (screen stops at "M9 MemoryPeim in").
+   * We use the verified static PlatformMemoryMapLib below, so set the total
+   * to the fixed 3 GiB and skip the FDT walk.
+   */
   Fdt = GetFdt();
-  ASSERT(Fdt != NULL);
-
-  while (fdt_get_memory(Fdt, (int)Node, (uint64_t*)&MemoryBase, (uint64_t*)&MemorySize)) {
-    MemoryTotal += MemorySize;
-    DEBUG((
-      EFI_D_INFO,
-      "FDT Memory %-2d: 0x%016llx - 0x%016llx (0x%016llx)\n",
-      Node, MemoryBase, (MemoryBase + MemorySize), MemorySize
-    ));
-    Node++;
-  }
+  MemoryTotal = 0xC0000000;
+  DEBUG((EFI_D_WARN, "[a57] Skip FDT memory walk, Fdt=0x%llx, using 3GiB static map\n", (UINT64)(UINTN)Fdt));
 
   // Memory   Min    Max   Config
   SIZE_MB_IN (3072,  4608, 4);
