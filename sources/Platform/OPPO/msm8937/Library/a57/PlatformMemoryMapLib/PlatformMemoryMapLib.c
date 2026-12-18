@@ -1,19 +1,25 @@
 /*
  * PlatformMemoryMapLib for OPPO A57 (16061), MSM8937/MSM8940, 3 GiB RAM.
  *
- * Layout derived from blueyfish/android_kernel_oppo_msm8937 lineage-22.1:
+ * Derived from blueyfish/android_kernel_oppo_msm8937 lineage-22.1:
  *   arch/arm64/boot/dts/qcom/oppo-msm8937/msm8937.dtsi
  *   arch/arm64/boot/dts/qcom/oppo-msm8937/msm8940.dtsi
  *   arch/arm64/boot/dts/qcom/msm8937.dtsi
  *
- *   other_ext/TZ     0x84A00000 + 0x01E00000  (qseecom 0x84A00000+0x1900000)
- *   MODEM            0x86800000 + 0x05000000
- *   ADSP             0x8D200000 + 0x01200000  (A57 override, +1 MiB)
- *   WCNSS            0x8E400000 + 0x00700000  (A57 override)
- *   cont_splash FB   0x90000000 + 0x01400000  (720x1280 24bpp)
- *   RAMOPS           0xB0000000 + 0x00800000  (from msm8937.dtsi)
- *   GICv2            Dist 0x0B000000, CPU IF 0x0B002000
- *   WDT              0x0B017000
+ *   other_ext/TZ   0x84A00000 + 0x01E00000
+ *   MODEM          0x86800000 + 0x05000000   (ends 0x8B800000)
+ *   (free)         0x8B800000 + 0x01A00000   (26 MiB, adsp moved to 0x8D200000)
+ *   ADSP FW        0x8D200000 + 0x01200000   (msm8940 override)
+ *   WCNSS FW       0x8E400000 + 0x00700000   (msm8940 override)
+ *   (free)         0x8EB00000 + 0x00300000
+ *   UEFI FD        0x8EE00000 + 0x00700000
+ *   (free)         0x8F500000 + 0x00B00000
+ *   cont_splash    0x90000000 + 0x01400000   (720x1280 24bpp)
+ *   CPU vectors    0x91400000, MMU tables 0x91401000, stack 0x91404000
+ *   SimpleInit DT  0x9F200000
+ *   PSTORE/info    0x9FF00000 + 0x00100000   (Info Blk @ 0x9FFFF000)
+ *   DXE heap       0xA0000000 + 0x10000000
+ *   ramoops        0xB0000000 + 0x00800000
  *
  * SPDX-License-Identifier: BSD-2-Clause-Patent
  */
@@ -22,23 +28,50 @@
 #include <Library/PlatformMemoryMapLib.h>
 
 static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
+  /* ---- usable DRAM, low bank ---- */
   {"RAM Partition",    0x40000000, 0x44A00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+
+  /* ---- TZ / qseecom carve-out ---- */
   {"TZ / QSEECOM",     0x84A00000, 0x01E00000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, NS_DEVICE},
-  {"RAM Partition",    0x86800000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
-  {"MODEM FW",         0x86C00000, 0x04600000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, NS_DEVICE},
+
+  /* ---- remote processor firmware (msm8940 values) ---- */
+  {"MODEM FW",         0x86800000, 0x05000000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, NS_DEVICE},
+
+  {"RAM Partition",    0x8B800000, 0x01A00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+
   {"ADSP FW",          0x8D200000, 0x01200000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, NS_DEVICE},
   {"WCNSS FW",         0x8E400000, 0x00700000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, NS_DEVICE},
+
+  {"RAM Partition",    0x8EB00000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+
+  /* ---- UEFI firmware volume ---- */
   {"UEFI FD",          0x8EE00000, 0x00700000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+
   {"RAM Partition",    0x8F500000, 0x00B00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+
+  /* ---- display (cont_splash_mem) ---- */
   {"Display Reserved", 0x90000000, 0x01400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
+
+  /* ---- boot services scratch ---- */
   {"CPU Vectors",      0x91400000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"MMU PageTables",   0x91401000, 0x00003000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
   {"UEFI Stack",       0x91404000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+
   {"SimpleInit DT",    0x9F200000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+
   {"RAM Partition",    0x91444000, 0x0DBBC000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
   {"RAM Partition",    0x9F300000, 0x00C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
-  {"RAMOPS",           0xB0000000, 0x00800000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+
+  /* ---- pstore / info block (0x9FFFF000) ---- */
+  {"PSTORE",           0x9FF00000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+
+  /* ---- DXE heap ---- */
   {"DXE Heap",         0xA0000000, 0x10000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+
+  /* ---- ramoops ---- */
+  {"RAMOPS",           0xB0000000, 0x00800000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+
+  /* ---- MMIO ---- */
   {"IMEM Base",        0x08600000, 0x00010000, NoHob,  MMAP_IO, INITIALIZED, Conv,   NS_DEVICE},
   {"SMEM",             0x08630000, 0x00100000, NoHob,  MMAP_IO, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
   {"TLMM",             0x01000000, 0x00300000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
@@ -52,6 +85,7 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
   {"SDCC1",            0x07824000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"SDCC2",            0x07864000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"DWC3 USB",         0x078DB000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+
   {"Terminator",       0,          0,          0,      0,       0,           0,      0}
 };
 
