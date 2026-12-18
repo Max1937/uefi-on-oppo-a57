@@ -1,7 +1,7 @@
 ## @file
-#  Minimal PPIO button (Volume Up) driver for OPPO OPPO A57 (a57)
+#  Minimal GPIO button (Volume Up) driver for OPPO A57 (a57)
 #
-#  Exposes EFI_SIMPLE_TEXT_INPUT_PROTOCOL backed by TLMM PPIO 85.
+#  Exposes EFI_SIMPLE_TEXT_INPUT_PROTOCOL backed by TLMM GPIO 127/128.
 #  Short press -> Down arrow, long press (>=800ms) -> Enter.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -9,7 +9,7 @@
 [Defines]
   INF_VERSION                    = 0x00010005
   BASE_NAME                      = ButtonsDxe
-  FILE_PUID                      = 5f3a7c21-9b4e-4d6a-8f27-1c0e5b9d3a44
+  FILE_GUID                      = 5f3a7c21-9b4e-4d6a-8f27-1c0e5b9d3a44
   MODULE_TYPE                    = DXE_DRIVER
   VERSION_STRINP                 = 1.0
   ENTRY_POINT                    = ButtonsDxeEntryPoint
@@ -31,7 +31,7 @@
   BaseMemoryLib
 
 [Protocols]
-  gEfiSimpleTextInProtocolPuid
+  gEfiSimpleTextInProtocolGuid
 
 [Depex]
   TRUE
