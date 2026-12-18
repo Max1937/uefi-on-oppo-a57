@@ -1,0 +1,86 @@
+name: Build A57 UEFI (MSM8937)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'sources/**'
+      - 'scripts/**'
+      - '.github/workflows/build-a57.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout port sources
+        uses: actions/checkout@v4
+        with:
+          path: uefi-on-xiaomi-mido
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev nasm acpica-tools \
+            python3 python3-distutils device-tree-compiler \
+            bison flex gettext libssl-dev bc curl git \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+
+      - name: Clone edk2-msm and submodules
+        run: |
+          set -e
+          cd "$HOME"
+          git clone --depth 1 https://github.com/edk2-porting/edk2-msm.git
+          cd edk2-msm
+          git submodule update --init --depth 1 \
+            Common/edk2 Common/edk2-platforms \
+            GPLDrivers/Library/SimpleInit Platform/EFI_Binaries
+          git -C Common/edk2 submodule update --init --depth 1 \
+            BaseTools/Source/C/BrotliCompress/brotli \
+            MdeModulePkg/Library/BrotliCustomDecompressLib/brotli \
+            CryptoPkg/Library/OpensslLib/openssl
+          git -C GPLDrivers/Library/SimpleInit submodule update --init --depth 1
+          echo "BUILD_ROOT=$HOME/edk2-msm" >> "$GITHUB_ENV"
+
+      - name: Build BaseTools
+        run: |
+          set -e
+          make -C "$BUILD_ROOT/Common/edk2/BaseTools" -j"$(nproc)"
+
+      - name: Install A57 sources and build firmware
+        run: |
+          set -e
+          cp -r "$GITHUB_WORKSPACE/uefi-on-xiaomi-mido" "$HOME/uefi-on-xiaomi-mido"
+          cd "$HOME/uefi-on-xiaomi-mido"
+          bash scripts/build-a57-all.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Collect output
+        if: always()
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          if [ -f "$BUILD_ROOT/Build/a57/RELEASE_GCC5/boot.img" ]; then
+            cp "$BUILD_ROOT/Build/a57/RELEASE_GCC5/boot.img" "$GITHUB_WORKSPACE/out/boot-a57.img"
+            sha256sum "$GITHUB_WORKSPACE/out/boot-a57.img" | tee "$GITHUB_WORKSPACE/out/SHA256SUMS"
+          else
+            echo "boot.img not produced" | tee "$GITHUB_WORKSPACE/out/BUILD_FAILED.txt"
+          fi
+
+      - name: Upload firmware
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a57-uefi-firmware
+          path: out/*
+          if-no-files-found: warn
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a57-build-log
+          path: build.log
+          if-no-files-found: warn
