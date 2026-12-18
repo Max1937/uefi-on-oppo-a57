@@ -15,6 +15,8 @@
 #include <Library/PcdLib.h>
 #include "PlatformPeiLibInternal.h"
 
+extern VOID A57LogStage (IN UINT64 Stage);
+
 STATIC
 EFI_STATUS
 CfgGetMemInfoByName(
@@ -179,10 +181,14 @@ PlatformPeim(
   VOID
   )
 {
+  A57LogStage (70);
 
+  A57LogStage (71);
   BuildFvHob(PcdGet64(PcdFvBaseAddress), PcdGet32(PcdFvSize));
 
+  A57LogStage (72);
   InstallPlatformHob();
+  A57LogStage (73);
 
   return EFI_SUCCESS;
 }
