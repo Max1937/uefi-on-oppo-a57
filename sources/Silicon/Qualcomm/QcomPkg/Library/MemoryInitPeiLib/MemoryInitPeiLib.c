@@ -6,7 +6,20 @@
 
 **/
 
-#define FDT_DIRECT
+/*
+ * [a57] MemoryPeim simplified to a pure static memory map.
+ *
+ * Reference: skglab-dev/Mu-Silicium
+ *   Silicon/Silicium/SiliciumPkg/Library/MemoryInitPeiLib/MemoryInitPei.c
+ *   Platforms/Xiaomi/wt88047Pkg/Library/MemoryMapLib/MemoryMapLib.c
+ *
+ * Low-end Qualcomm (MSM8916/8937/8940) UEFI does NOT parse FDT in
+ * MemoryPeim; it uses a static EFI_MEMORY_REGION_DESCRIPTOR table only.
+ * The previous version called GetFdt() here and hung at stage 40, so all
+ * FDT parsing is now removed. The verified static map in
+ * PlatformMemoryMapLib is the single source of truth.
+ */
+
 #include <PiPei.h>
 
 #include <Library/ArmMmuLib.h>
@@ -15,37 +28,20 @@
 #include <Library/HobLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/PcdLib.h>
-#include <Library/FdtParserLib.h>
 #include <Library/PlatformMemoryMapLib.h>
 
 extern VOID A57LogStage (IN UINT64 Stage);
-
-#define SIZE_KB ((UINTN)(1024))
-#define SIZE_MB ((UINTN)(SIZE_KB * 1024))
-#define SIZE_GB ((UINTN)(SIZE_MB * 1024))
-#define SIZE_MB_BIG(_Size,_Value) ((_Size) > ((_Value) * SIZE_MB))
-#define SIZE_MB_SMALL(_Size,_Value) ((_Size) < ((_Value) * SIZE_MB))
-#define SIZE_MB_IN(_Min,_Max,_Size) \
-  if (SIZE_MB_BIG((MemoryTotal), (_Min)) && SIZE_MB_SMALL((MemoryTotal), (_Max)))\
-    Mem = Mem##_Size##G, MemGB = _Size
-
 extern UINT64 mSystemMemoryEnd;
 
 VOID BuildMemoryTypeInformationHob(VOID);
 
-
 STATIC
 VOID InitMmu(IN ARM_MEMORY_REGION_DESCRIPTOR *MemoryTable)
 {
-
   VOID *        TranslationTableBase;
   UINTN         TranslationTableSize;
   RETURN_STATUS Status;
 
-  // Note: Because we called PeiServicesInstallPeiMemory() before
-  // to call InitMmu() the MMU Page Table resides in
-  // RAM (even at the top of DRAM as it is the first permanent memory
-  // allocation)
   Status = ArmConfigureMmu(
       MemoryTable, &TranslationTableBase, &TranslationTableSize);
 
@@ -61,85 +57,28 @@ VOID AddHob(PARM_MEMORY_REGION_DESCRIPTOR_EX Desc)
       Desc->ResourceType, Desc->ResourceAttribute, Desc->Address, Desc->Length);
 
   if (Desc->ResourceType == EFI_RESOURCE_SYSTEM_MEMORY ||
-      Desc->MemoryType == EfiRuntimeServicesData)
-  {
+      Desc->MemoryType == EfiRuntimeServicesData) {
     BuildMemoryAllocationHob(Desc->Address, Desc->Length, Desc->MemoryType);
   }
 }
 
-/*++
-
-Routine Description:
-
-
-
-Arguments:
-
-  FileHandle  - Handle of the file being invoked.
-  PeiServices - Describes the list of possible PEI Services.
-
-Returns:
-
-  Status -  EFI_SUCCESS if the boot mode could be set
-
---*/
 EFI_STATUS
 EFIAPI
 MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
 {
-  A57LogStage (40);
-
   PARM_MEMORY_REGION_DESCRIPTOR_EX MemoryDescriptorEx =
       GetPlatformMemoryMap();
   ARM_MEMORY_REGION_DESCRIPTOR
         MemoryDescriptor[MAX_ARM_MEMORY_REGION_DESCRIPTOR_COUNT];
   UINTN Index = 0;
-  UINTN Node = 0;
-  UINTN MemoryBase = 0;
-  UINTN MemorySize = 0;
-  UINTN MemoryTotal = 0;
-  DeviceMemoryAddHob Mem = Mem4G;
-  UINT8 MemGB = 4;
-  fdt *Fdt;
 
-  /*
-   * [a57] lk2nd hands off a small 1276-byte AArch32 DTB. Parsing it here
-   * with FdtParserLib hangs in MemoryPeim (screen stops at "M9 MemoryPeim in").
-   * We use the verified static PlatformMemoryMapLib below, so set the total
-   * to the fixed 3 GiB and skip the FDT walk.
-   */
-  Fdt = GetFdt();
-  MemoryTotal = 0xC0000000;
-  DEBUG((EFI_D_WARN, "[a57] Skip FDT memory walk, Fdt=0x%llx, using 3GiB static map\n", (UINT64)(UINTN)Fdt));
+  A57LogStage (40);
+  DEBUG((EFI_D_ERROR, "[a57] MemoryPeim in (static map, no FDT)\n"));
+
   A57LogStage (41);
-
-  // Memory   Min    Max   Config
-  SIZE_MB_IN (3072,  4608, 4);
-  SIZE_MB_IN (5120,  6656, 6);
-  SIZE_MB_IN (7168,  8704, 8);
-  SIZE_MB_IN (9216, 10752, 10);
-  SIZE_MB_IN (11520, 12488, 12);
-
-  DEBUG((EFI_D_INFO, "FDT Memory Total: 0x%016lx (%d GiB)\n", MemoryTotal, MemoryTotal / SIZE_GB));
-  DEBUG((EFI_D_INFO, "Select Config: %d GiB\n", MemGB));
-
-  A57LogStage (42);
-
   // Run through each memory descriptor
   while (MemoryDescriptorEx->Length != 0) {
-    if (MemoryDescriptorEx->MemoryType == EfiConventionalMemory)
-      MemoryTotal += MemoryDescriptorEx->Length;
     switch (MemoryDescriptorEx->HobOption) {
-    case Mem4G:
-    case Mem6G:
-    case Mem8G:
-    case Mem10G:
-    case Mem12G:
-      if (MemoryDescriptorEx->HobOption != Mem) {
-        MemoryDescriptorEx++;
-        continue;
-      }
-      // fallthrough
     case AddMem:
     case AddDev:
     case HobOnlyNoCacheSetting:
@@ -167,6 +106,7 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
     MemoryDescriptorEx++;
   }
 
+  A57LogStage (42);
   // Last one (terminator)
   ASSERT(Index < MAX_ARM_MEMORY_REGION_DESCRIPTOR_COUNT);
   MemoryDescriptor[Index].PhysicalBase = 0;
@@ -175,15 +115,13 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
   MemoryDescriptor[Index].Attributes   = 0;
 
   A57LogStage (43);
-
-  // Build Memory Allocation Hob
   DEBUG((EFI_D_INFO, "\nConfigure MMU In \n"));
   InitMmu(MemoryDescriptor);
   DEBUG((EFI_D_INFO, "Configure MMU Out \n"));
   A57LogStage (44);
 
   if (FeaturePcdGet(PcdPrePiProduceMemoryTypeInformationHob)) {
-    // Optional feature that helps prevent EFI memory map fragmentation.
+    A57LogStage (46);
     BuildMemoryTypeInformationHob();
   }
 
