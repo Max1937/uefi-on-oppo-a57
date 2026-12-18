@@ -12,7 +12,7 @@ SRC="$HOME/uefi-on-xiaomi-mido/sources"
 echo "===== 1. install ALL sources (whole tree copy) ====="
 cp -r "$SRC"/* "$HOME/edk2-msm/"
 
-echo "--- overlay modified SEC/DXE files onto QcomPkg ---
+echo "--- overlay modified SEC/DXE files onto QcomPkg ---"
 # Our Pi.c / SimpleFbDxe.c live under Silicon/Qualcomm/msm8937 in sources/;
 # the DSC still builds the QcomPkg copies, so overwrite them here.
 cp "$SRC/Silicon/Qualcomm/msm8937/Pi.c" Silicon/Qualcomm/QcomPkg/PrePi/Pi.c
