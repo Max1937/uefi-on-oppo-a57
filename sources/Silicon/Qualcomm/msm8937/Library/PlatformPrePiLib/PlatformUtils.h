@@ -31,9 +31,9 @@
  * Read back from lk2nd fastboot:
  *   fastboot oem ramoops raw    -> fastboot get_staged ramoops.bin
  * or directly:
- *   fastboot oem debug readq 0xBFFF8008   (last stage number)
+ *   fastboot oem debug readq 0xBFF80008   (last stage number)
  */
-#define A57_LOG_BASE    0xBFFF8000ULL
+#define A57_LOG_BASE    0xBFF80000ULL
 #define A57_LOG_MAGIC   0x3130474F4C373541ULL   /* "A57LOG01" */
 
 VOID A57LogStage (IN UINT64 Stage);
