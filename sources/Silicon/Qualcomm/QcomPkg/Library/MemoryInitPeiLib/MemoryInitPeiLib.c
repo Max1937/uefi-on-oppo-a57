@@ -18,6 +18,8 @@
 #include <Library/FdtParserLib.h>
 #include <Library/PlatformMemoryMapLib.h>
 
+extern VOID A57LogStage (IN UINT64 Stage);
+
 #define SIZE_KB ((UINTN)(1024))
 #define SIZE_MB ((UINTN)(SIZE_KB * 1024))
 #define SIZE_GB ((UINTN)(SIZE_MB * 1024))
@@ -85,6 +87,7 @@ EFI_STATUS
 EFIAPI
 MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
 {
+  A57LogStage (40);
 
   PARM_MEMORY_REGION_DESCRIPTOR_EX MemoryDescriptorEx =
       GetPlatformMemoryMap();
@@ -108,6 +111,7 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
   Fdt = GetFdt();
   MemoryTotal = 0xC0000000;
   DEBUG((EFI_D_WARN, "[a57] Skip FDT memory walk, Fdt=0x%llx, using 3GiB static map\n", (UINT64)(UINTN)Fdt));
+  A57LogStage (41);
 
   // Memory   Min    Max   Config
   SIZE_MB_IN (3072,  4608, 4);
@@ -118,6 +122,8 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
 
   DEBUG((EFI_D_INFO, "FDT Memory Total: 0x%016lx (%d GiB)\n", MemoryTotal, MemoryTotal / SIZE_GB));
   DEBUG((EFI_D_INFO, "Select Config: %d GiB\n", MemGB));
+
+  A57LogStage (42);
 
   // Run through each memory descriptor
   while (MemoryDescriptorEx->Length != 0) {
@@ -168,15 +174,19 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
   MemoryDescriptor[Index].Length       = 0;
   MemoryDescriptor[Index].Attributes   = 0;
 
+  A57LogStage (43);
+
   // Build Memory Allocation Hob
   DEBUG((EFI_D_INFO, "\nConfigure MMU In \n"));
   InitMmu(MemoryDescriptor);
   DEBUG((EFI_D_INFO, "Configure MMU Out \n"));
+  A57LogStage (44);
 
   if (FeaturePcdGet(PcdPrePiProduceMemoryTypeInformationHob)) {
     // Optional feature that helps prevent EFI memory map fragmentation.
     BuildMemoryTypeInformationHob();
   }
 
+  A57LogStage (45);
   return EFI_SUCCESS;
 }
