@@ -56,7 +56,7 @@
 
   gQcomTokenSpaceGuid.PcdUefiMemPoolBase|0xA0000000          # DXE Heap base
   gQcomTokenSpaceGuid.PcdUefiMemPoolSize|0x10000000          # 256 MiB
-  gQcomTokenSpaceGuid.PcdMipiFrameBufferAddress|0x90000000   # lk2nd cont splash
+  gQcomTokenSpaceGuid.PcdMipiFrameBufferAddress|0x90001000   # lk2nd cont_splash base (verified from lk2nd log)
 
   gArmPlatformTokenSpaceGuid.PcdCoreCount|8
   gArmPlatformTokenSpaceGuid.PcdClusterCount|1
