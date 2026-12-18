@@ -70,7 +70,7 @@
 [LibraryClasses.common]
 
   # Ported from SurfaceDuoPkg
-  PlatformMemoryMapLib|Platform/OPPO/a57/Library/a57/PlatformMemoryMapLib/PlatformMemoryMapLib.inf
+  PlatformMemoryMapLib|Platform/$(VENDOR_NAME)/msm8937/Library/$(PLATFORM_NAME)/PlatformMemoryMapLib/PlatformMemoryMapLib.inf
 
   PlatformPeiLib|Silicon/Qualcomm/msm8937/Library/PlatformPeiLib/PlatformPeiLib.inf
   PlatformPrePiLib|Silicon/Qualcomm/msm8937/Library/PlatformPrePiLib/PlatformPrePiLib.inf
