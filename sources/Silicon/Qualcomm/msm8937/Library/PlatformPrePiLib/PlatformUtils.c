@@ -104,6 +104,18 @@ FrameBufferFillRows (
 }
 
 VOID
+A57LogStage (
+  IN UINT64  Stage
+  )
+{
+  volatile UINT64  *Log;
+
+  Log    = (volatile UINT64 *)(UINTN)A57_LOG_BASE;
+  Log[0] = A57_LOG_MAGIC;
+  Log[1] = Stage;
+  WriteBackDataCacheRange ((VOID *)(UINTN)A57_LOG_BASE, 64);
+}
+VOID
 ClearScreenBlack (
   VOID
   )
@@ -165,6 +177,8 @@ PlatformInitialize (
   VOID
   )
 {
+  A57LogStage (5);
+
   //
   // 1. Disable the APCS hardware watchdog (0x0B017000).
   //
@@ -172,19 +186,23 @@ PlatformInitialize (
   MmioWrite32 (APSS_WDT_BASE + APSS_WDT_BITE_OFFSET, 0xFFFFFFFF);
   SetWatchdogState (FALSE);
   MmioWrite32 (APSS_WDT_BASE + APSS_WDT_RESET_OFFSET, 1);
+  A57LogStage (6);
 
   //
   // 2. Clear the 720x1280 24bpp splash buffer.
   //
   ClearScreenBlack ();
+  A57LogStage (7);
 
   //
   // 3. Status indicator: rows 0-6 green (PrePi live).
   //
   EarlyPaintCheckpoint (0, 6, 0x0000FF00);
+  A57LogStage (8);
 
   //
   // 4. Initialize the console.
   //
   UartInit ();
+  A57LogStage (9);
 }
