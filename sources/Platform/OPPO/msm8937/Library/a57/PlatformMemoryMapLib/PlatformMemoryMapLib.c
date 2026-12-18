@@ -14,7 +14,7 @@
  *   (free)         0x8EB00000 + 0x00300000
  *   UEFI FD        0x8EE00000 + 0x00700000
  *   (free)         0x8F500000 + 0x00B00000
- *   cont_splash    0x90000000 + 0x01400000   (720x1280 24bpp)
+ *   cont_splash    0x90001000 + 0x01400000   (720x1280 24bpp)
  *   CPU vectors    0x91400000, MMU tables 0x91401000, stack 0x91404000
  *   SimpleInit DT  0x9F200000
  *   PSTORE/info    0x9FF00000 + 0x00100000   (Info Blk @ 0x9FFFF000)
@@ -50,7 +50,7 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
   {"RAM Partition",    0x8F500000, 0x00B00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
   /* ---- display (cont_splash_mem) ---- */
-  {"Display Reserved", 0x90000000, 0x01400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
+  {"Display Reserved", 0x90001000, 0x013FF000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
 
   /* ---- boot services scratch ---- */
   {"CPU Vectors",      0x91400000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
@@ -72,7 +72,7 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
   {"RAMOPS",           0xB0000000, 0x00800000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
 
   /* ---- A57 stage log (lk2nd ramoops region, survives reset) ---- */
-  {"A57 LOG (lk2nd ramoops)", 0xBFFF8000, 0x00080000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  {"A57 LOG (lk2nd ramoops)", 0xBFF80000, 0x00080000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
 
   /* ---- MMIO ---- */
   {"IMEM Base",        0x08600000, 0x00010000, NoHob,  MMAP_IO, INITIALIZED, Conv,   NS_DEVICE},
