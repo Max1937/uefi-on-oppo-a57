@@ -6,21 +6,23 @@
 /*
  * APSS watchdog (apps_wdog) on MSM8937/MSM8940.
  *
- * Verified against msm8937.dtsi ("qcom,wdt@b017000", reg = 0xb017000 0x1000)
- * and the OPPO 16061 DTB. The old MSM8998 address 0x17817000 is unmapped on
- * this SoC and aborts immediately.
+ * Register offsets taken from the downstream MSM8937 kernel driver
+ * (blueyfish/android_kernel_oppo_msm8937 lineage-22.1,
+ *  drivers/soc/qcom/watchdog_v2.c):
  *
- * Register offsets (Qualcomm APCS WDT):
- *   +0x00  WDT0_RST        write 1 to pet
- *   +0x04  WDT0_BARK_VAL   bark timeout
- *   +0x08  WDT0_BITE_VAL   bite timeout
- *   +0x0C  WDT0_EN         enable
+ *   WDT0_RST        0x04   write 1 to pet
+ *   WDT0_EN         0x08   write 1 to enable, 0 to disable
+ *   WDT0_STS        0x0C
+ *   WDT0_BARK_TIME  0x10
+ *   WDT0_BITE_TIME  0x14
+ *
+ * Base address 0x0B017000 from msm8937.dtsi ("qcom,wdt@b017000").
  */
 #define APSS_WDT_BASE            0x0B017000
-#define APSS_WDT_RESET_OFFSET    0x00
-#define APSS_WDT_BARK_OFFSET     0x04
-#define APSS_WDT_BITE_OFFSET     0x08
-#define APSS_WDT_ENABLE_OFFSET   0x0C
+#define APSS_WDT_RESET_OFFSET    0x04
+#define APSS_WDT_ENABLE_OFFSET   0x08
+#define APSS_WDT_BARK_OFFSET     0x10
+#define APSS_WDT_BITE_OFFSET     0x14
 
 VOID PlatformInitialize();
 
