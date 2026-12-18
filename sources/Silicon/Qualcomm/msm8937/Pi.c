@@ -79,9 +79,9 @@ PrePiMain(
   UefiMemorySize = FixedPcdGet32(PcdUefiMemPoolSize);
   StackBase      = (VOID *)(UefiMemoryBase + UefiMemorySize - StackSize);
 
+  A57LogStage (54);
   DEBUG(
       (EFI_D_ERROR,
-       A57LogStage (54);
        "[a57] M5 mem: base=0x%llx size=0x%llx pool=0x%llx poolsz=0x%llx stack=0x%llx stacksz=0x%llx\n",
        (UINT64)MemoryBase, (UINT64)MemorySize, (UINT64)UefiMemoryBase,
        (UINT64)UefiMemorySize, (UINT64)(UINTN)StackBase, (UINT64)StackSize));
