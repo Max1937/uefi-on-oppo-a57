@@ -71,6 +71,9 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
   /* ---- ramoops ---- */
   {"RAMOPS",           0xB0000000, 0x00800000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
 
+  /* ---- A57 stage log (lk2nd ramoops region, survives reset) ---- */
+  {"A57 LOG (lk2nd ramoops)", 0xBFFF8000, 0x00080000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+
   /* ---- MMIO ---- */
   {"IMEM Base",        0x08600000, 0x00010000, NoHob,  MMAP_IO, INITIALIZED, Conv,   NS_DEVICE},
   {"SMEM",             0x08630000, 0x00100000, NoHob,  MMAP_IO, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
