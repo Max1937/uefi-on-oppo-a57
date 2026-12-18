@@ -78,6 +78,7 @@ _SetupExceptionVector:
   and     x4, x4, #0xFFFF
   lsr     x4, x4, #8
   cbnz    x4, SecondaryCpuEntry
+  A57_EARLY_LOG 30
 
   ldr x1, dead
   add x2, x0, #0x800
@@ -88,7 +89,7 @@ _FillVectors:
   cmp     x3, x2
   b.lt    _FillVectors
 
-  A57_EARLY_LOG 25
+  A57_EARLY_LOG 31
 _DonNotTrap_VFP_SIMD:
   mrs x0, CPACR_EL1
   /* Bit 20 and 21 */
@@ -139,6 +140,7 @@ dead:
   b dead                      /* We should never get here */
 
 SecondaryCpuEntry:
+  A57_EARLY_LOG 32
   /* Keep the incoming index */
   mov x19, x4
 
