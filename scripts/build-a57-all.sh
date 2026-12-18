@@ -15,7 +15,10 @@ mkdir -p $D/SdhcPlatformDxe $D/ButtonsDxe $D/MmcProbe $D/Library/a57/PlatformMem
 echo "===== 1. install MSM8937 / A57 sources ====="
 cp "$SRC/configs/msm8937.conf" configs/msm8937.conf
 cp "$SRC/configs/devices/a57.conf" configs/devices/a57.conf
+mkdir -p Platform/Qualcomm/msm8937
 cp "$SRC/Platform/Qualcomm/msm8937/msm8937.dsc" Platform/Qualcomm/msm8937/msm8937.dsc
+cp "$SRC/Platform/Qualcomm/msm8937/msm8937.fdf" Platform/Qualcomm/msm8937/msm8937.fdf
+cp "$SRC/Platform/Qualcomm/msm8937/Apriori.fdf.inc" Platform/Qualcomm/msm8937/Apriori.fdf.inc
 cp "$SRC/Platform/OPPO/msm8937/a57.dsc" $D/a57.dsc
 cp "$SRC/Platform/OPPO/msm8937/a57.fdf.inc" $D/a57.fdf.inc
 cp "$SRC/Platform/OPPO/msm8937/a57-startup.nsh" $D/a57-startup.nsh
