@@ -40,10 +40,10 @@ This is an early bring-up skeleton, not a finished firmware.
 ## Build
 
 ```bash
-git clone https://github.com/Max1937/uefi-on-xiaomi-mido.git
-cd uefi-on-xiaomi-mido
+git clone https://github.com/Max1937/uefi-on-oppo-a57.git
+cd uefi-on-oppo-a57
 
-# The build script expects ~/edk2-msm (edk2-porting/edk2-msm) and ~/uefi-on-xiaomi-mido
+# The build script expects ~/edk2-msm (edk2-porting/edk2-msm) and ~/uefi-on-oppo-a57
 bash scripts/build-a57-all.sh
 ```
 
@@ -79,7 +79,7 @@ GitHub Actions workflow `.github/workflows/build-a57.yml` builds successfully:
 - Firmware volume: `FVMAIN_COMPACT [78%Full] 7340032 total, 5788312 used`
 
 Download from:
-https://github.com/Max1937/uefi-on-xiaomi-mido/actions/runs/50297667240
+https://github.com/Max1937/uefi-on-oppo-a57/actions/runs/50297667240
 
 The workflow is dispatch-only (manual). The `build.sh` tail step calls `fastboot`
 which is not installed on the runner; that message is harmless because the image
