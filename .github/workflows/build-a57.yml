@@ -60,9 +60,12 @@ jobs:
         run: |
           set -e
           mkdir -p "$GITHUB_WORKSPACE/out"
-          if [ -f "$BUILD_ROOT/Build/a57/RELEASE_GCC5/boot.img" ]; then
-            cp "$BUILD_ROOT/Build/a57/RELEASE_GCC5/boot.img" "$GITHUB_WORKSPACE/out/boot-a57.img"
+          if [ -f "$BUILD_ROOT/boot-a57.img" ]; then
+            cp "$BUILD_ROOT/boot-a57.img" "$GITHUB_WORKSPACE/out/boot-a57.img"
             sha256sum "$GITHUB_WORKSPACE/out/boot-a57.img" | tee "$GITHUB_WORKSPACE/out/SHA256SUMS"
+            if [ -f "$BUILD_ROOT/Build/a57/RELEASE_GCC5/FV/MSM8937_UEFI.fd" ]; then
+              cp "$BUILD_ROOT/Build/a57/RELEASE_GCC5/FV/MSM8937_UEFI.fd" "$GITHUB_WORKSPACE/out/MSM8937_UEFI.fd"
+            fi
           else
             echo "boot.img not produced" | tee "$GITHUB_WORKSPACE/out/BUILD_FAILED.txt"
             echo "FIRMWARE_MISSING=1" >> "$GITHUB_ENV"
