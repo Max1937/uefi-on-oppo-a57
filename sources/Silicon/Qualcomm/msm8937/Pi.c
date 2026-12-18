@@ -17,6 +17,8 @@
 
 #include "Pi.h"
 
+extern VOID A57LogStage (IN UINT64 Stage);
+
 #define IS_XIP()  (((UINT64)FixedPcdGet64 (PcdFdBaseAddress) > mSystemMemoryEnd) ||\
                   ((FixedPcdGet64 (PcdFdBaseAddress) + FixedPcdGet32 (PcdFdSize)) <= FixedPcdGet64 (PcdSystemMemoryBase)))
 
@@ -40,6 +42,7 @@ PrePiMain(
   UINTN UefiMemoryBase = 0;
   UINTN UefiMemorySize = 0;
 
+  A57LogStage (11);
   DEBUG((EFI_D_ERROR, "[a57] M0 enter PrePiMain, EL=%d\n", (UINT32)ArmReadCurrentEL()));
 
   // Architecture-specific initialization
@@ -95,6 +98,7 @@ PrePiMain(
   // Initialize MMU
   DEBUG((EFI_D_ERROR, "[a57] M9 MemoryPeim in\n"));
   Status = MemoryPeim(UefiMemoryBase, UefiMemorySize);
+  A57LogStage (Status == 0 ? 13 : 12);
   DEBUG((EFI_D_ERROR, "[a57] M10 MemoryPeim out: %r\n", Status));
   ASSERT_EFI_ERROR (Status);
 
@@ -110,6 +114,7 @@ PrePiMain(
   // Initialize Platform HOBs (CpuHob and FvHob)
   DEBUG((EFI_D_ERROR, "[a57] M11 PlatformPeim in\n"));
   Status = PlatformPeim();
+  A57LogStage (14);
   DEBUG((EFI_D_ERROR, "[a57] M12 PlatformPeim out: %r\n", Status));
   ASSERT_EFI_ERROR (Status);
 
@@ -124,12 +129,15 @@ PrePiMain(
   // Assume the FV that contains the SEC (our code) also contains a compressed FV.
   DEBUG((EFI_D_ERROR, "[a57] M15 DecompressFirstFv in\n"));
   Status = DecompressFirstFv();
+  A57LogStage (15);
   DEBUG((EFI_D_ERROR, "[a57] M16 DecompressFirstFv out: %r\n", Status));
   ASSERT_EFI_ERROR (Status);
 
   // Load the DXE Core and transfer control to it
+  A57LogStage (16);
   DEBUG((EFI_D_ERROR, "[a57] M17 LoadDxeCoreFromFv in\n"));
   Status = LoadDxeCoreFromFv(NULL, 0);
+  A57LogStage (17);
   DEBUG((EFI_D_ERROR, "[a57] M18 LoadDxeCoreFromFv out: %r (should never return)\n", Status));
   ASSERT_EFI_ERROR (Status);
 }
@@ -141,8 +149,10 @@ CEntryPoint(
   )
 {
   // Do platform specific initialization here
+  A57LogStage (4);
   DEBUG((EFI_D_ERROR, "[a57] CEntryPoint in\n"));
   PlatformInitialize();
+  A57LogStage (10);
   DEBUG((EFI_D_ERROR, "[a57] PlatformInitialize returned\n"));
 
   // Goto primary Main.
