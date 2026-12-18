@@ -16,7 +16,7 @@ jobs:
       - name: Checkout port sources
         uses: actions/checkout@v4
         with:
-          path: uefi-on-xiaomi-mido
+          path: uefi-on-oppo-a57
 
       - name: Install build dependencies
         run: |
@@ -51,8 +51,8 @@ jobs:
       - name: Install A57 sources and build firmware
         run: |
           set -e
-          cp -r "$GITHUB_WORKSPACE/uefi-on-xiaomi-mido" "$HOME/uefi-on-xiaomi-mido"
-          cd "$HOME/uefi-on-xiaomi-mido"
+          cp -r "$GITHUB_WORKSPACE/uefi-on-oppo-a57" "$HOME/uefi-on-oppo-a57"
+          cd "$HOME/uefi-on-oppo-a57"
           bash scripts/build-a57-all.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
       - name: Collect output
