@@ -67,3 +67,28 @@ Do not flash until storage and display are verified.
 - The DTB is a real A57 DTB, but the UEFI package currently runs DSDT-less; the DTB is for lk2nd/SimpleInit handoff.
 - Framebuffer uses the stock `cont_splash_mem` region. Panel init is expected to be done by lk2nd; if lk2nd does not leave the panel scanning, further MDP/DSI programming is required.
 - MSM8937 SDCC clock offsets are assumed close to MSM8953; verify against `gcc-msm8937.c` before relying on microSD.
+
+## Build status (verified)
+
+GitHub Actions workflow `.github/workflows/build-a57.yml` builds successfully:
+
+- Run 37 (2026-12-18): **success**
+- Artifact `a57-uefi-firmware` contains:
+  - `boot-a57.img` — 6,500,352 bytes, valid `ANDROID!` boot image
+  - `SHA256SUMS`
+- Firmware volume: `FVMAIN_COMPACT [78%Full] 7340032 total, 5788312 used`
+
+Download from:
+https://github.com/Max1937/uefi-on-xiaomi-mido/actions/runs/50297667240
+
+The workflow is dispatch-only (manual). The `build.sh` tail step calls `fastboot`
+which is not installed on the runner; that message is harmless because the image
+is produced before it.
+
+## Test on device
+
+```bash
+fastboot boot boot-a57.img
+```
+
+Only `fastboot boot` (RAM) first. Never flash until display/storage are verified.
