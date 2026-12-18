@@ -92,3 +92,21 @@ fastboot boot boot-a57.img
 ```
 
 Only `fastboot boot` (RAM) first. Never flash until display/storage are verified.
+
+## Bring-up notes (from device test)
+
+- `fastboot flash boot boot-a57.img` from lk2nd writes the image at the 512 KiB
+  offset of the boot partition (lk2nd keeps itself at offset 0), so lk2nd stays
+  alive and reboots back into its fastboot when booting the image fails.
+- **Watchdog fixed**: the first build used wrong APCS WDT offsets and accidentally
+  wrote 0xFFFFFFFF to WDT0_EN (0x0B017008), enabling the watchdog; with the A57
+  DTS `qcom,bark-time = <20000>` the device reset after ~20 s back into lk2nd.
+  Correct MSM8937 offsets (from downstream `drivers/soc/qcom/watchdog_v2.c`):
+  RST 0x04, EN 0x08, STS 0x0C, BARK_TIME 0x10, BITE_TIME 0x14.
+  PlatformUtils.c now sets bark/bite to max, writes 0 to EN, then pets via RST.
+- Memory map aligned to the A57 DTS reserved regions (modem 0x86800000+0x5000000,
+  ADSP 0x8D200000+0x1200000, WCNSS 0x8E400000+0x700000, ramoops 0xB0000000+0x800000).
+- The A57 DTB blob contains 3 DTBs; the third (offset 486120) is msm-id 313
+  (MSM8940) / board-id <8 0 16061>, which is the one matching OPPO A57 / 16061.
+- lk2nd msm8952 has no oppo16061 panel in its panel table, so the display may
+  stay dark even if UEFI is running.
