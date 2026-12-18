@@ -2,12 +2,10 @@ name: Build A57 UEFI (MSM8937)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
-    paths:
-      - 'sources/**'
-      - 'scripts/**'
-      - '.github/workflows/build-a57.yml'
+
+concurrency:
+  group: a57-build
+  cancel-in-progress: true
 
 jobs:
   build:
