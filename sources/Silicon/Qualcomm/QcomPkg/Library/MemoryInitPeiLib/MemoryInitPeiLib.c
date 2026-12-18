@@ -104,9 +104,12 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
    * AArch32 DTB at 0x23400000; parsing it with FdtParserLib either hangs
    * or reports bogus memory nodes. We use the static PlatformMemoryMapLib
    * (verified from the OPPO 16061 DTS) below, so the FDT walk is not needed.
+   * Seed MemoryTotal with the fixed 3 GiB so the SIZE_MB_IN selection below
+   * resolves to the 3 GiB config without depending on FDT data.
    */
   Fdt = NULL;
-  DEBUG((EFI_D_WARN, "[a57] Skipping FDT memory walk, using static memory map\n"));
+  MemoryTotal = 0xC0000000;
+  DEBUG((EFI_D_WARN, "[a57] Skipping FDT memory walk, using static 3 GiB memory map\n"));
 
   // Memory   Min    Max   Config
   SIZE_MB_IN (1024,  2560, 2);
