@@ -34,7 +34,9 @@
   # device reports the arch_timer on GIC INTID 20.
   #
   gArmTokenSpaceGuid.PcdArmArchTimerSecIntrNum|18
-  gArmTokenSpaceGuid.PcdArmArchTimerIntrNum|20
+  gArmTokenSpaceGuid.PcdArmArchTimerIntrNum|19
+  gArmTokenSpaceGuid.PcdArmArchTimerVirtIntrNum|20
+  gArmTokenSpaceGuid.PcdArmArchTimerHypIntrNum|17
   #
   # GICv2 (compatible "qcom,msm-qgic2"): distributor at 0x0B000000,
   # CPU interface at 0x0B002000. There are no redistributors on GICv2.
