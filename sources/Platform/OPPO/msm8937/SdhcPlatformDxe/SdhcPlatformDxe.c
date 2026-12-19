@@ -327,6 +327,20 @@ SdhcPlatformDxeEntryPoint (
   ScratchWrite (9, (UINT32)Status1);
   ScratchWrite (10, (UINT32)Status2);
 
+  // [a57] fixed-address diagnostics readable from lk2nd fastboot at 0xBFFD0000
+  // (ramoops region survives reboot; fastboot can readl it).
+  MmioWrite32 (0xBFFD0000, 0x5D010001);  // magic: diagnostics present
+  MmioWrite32 (0xBFFD0004, MmioRead32 (0x01060000));  // GPIO96 ctl (VDD enable)
+  MmioWrite32 (0xBFFD0008, MmioRead32 (0x01060004));  // GPIO96 io
+  MmioWrite32 (0xBFFD000C, MmioRead32 (SDCC2_SDHCI_BASE + SDHCI_PRESENT_STATE)); // card present
+  MmioWrite32 (0xBFFD0010, MmioRead32 (SDCC2_SDHCI_BASE + SDHCI_CAPABILITIES));  // caps
+  MmioWrite32 (0xBFFD0014, MmioRead32 (0x01000000 + 67 * 0x1000));      // GPIO67 ctl (card detect)
+  MmioWrite32 (0xBFFD0018, MmioRead32 (0x01000000 + 67 * 0x1000 + 4));  // GPIO67 io
+  MmioWrite32 (0xBFFD001C, (UINT32)Ok1);  // SDCC1 reset result
+  MmioWrite32 (0xBFFD0020, (UINT32)Ok2);  // SDCC2 reset result
+  MmioWrite32 (0xBFFD0024, (UINT32)Status1);
+  MmioWrite32 (0xBFFD0028, (UINT32)Status2);
+
   DEBUG (
     (DEBUG_ERROR,
      "[a57] SDCC1 reset=%d reg=%r, SDCC2 reset=%d reg=%r\n",
