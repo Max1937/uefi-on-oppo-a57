@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Minimal ACPI DSDT for OPPO A57 (16061), MSM8937/MSM8940.
  * 8x Cortex-A53 in two clusters (MPIDR 0x0-0x3 and 0x100-0x103).
  * Based on Silicium-ACPI MSM8917 DSDT (CPU devices only) extended to 8 CPUs.
