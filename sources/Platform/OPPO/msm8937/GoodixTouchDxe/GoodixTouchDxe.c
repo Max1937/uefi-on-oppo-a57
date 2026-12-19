@@ -186,6 +186,72 @@ I2cReadByte (
   return data;
 }
 
+STATIC CONST UINT8  mGt1xCfg[] = {
+  0x09, 0xD0, 0x02, 0x00, 0x05, 0x0A, 0x34, 0x21, 0x08, 0x00, 0x44, 0x0A,
+  0x55, 0x32, 0x61, 0x11, 0x00, 0x00, 0x11, 0x10, 0x14, 0x14, 0x14, 0x22,
+  0x09, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x96, 0x00,
+  0x2F, 0x34, 0x00, 0x00, 0x00, 0x00, 0x00, 0xBE, 0x5A, 0x46, 0x8C, 0x2C,
+  0x0D, 0x31, 0x33, 0xA2, 0x07, 0x20, 0x3A, 0x60, 0x9A, 0x43, 0x24, 0x00,
+  0x2D, 0x28, 0x67, 0xC8, 0x14, 0x03, 0x28, 0x42, 0x54, 0xBB, 0x32, 0xA0,
+  0x3C, 0x8C, 0x47, 0x80, 0x51, 0x76, 0x5C, 0x6F, 0x00, 0x00, 0x00, 0x18,
+  0x58, 0x00, 0x00, 0xF0, 0x4B, 0x3B, 0xCC, 0xCF, 0x17, 0xA0, 0x01, 0xDA,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x34, 0x50, 0x50,
+  0x98, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xA1, 0x07, 0x32, 0x30,
+  0x37, 0x28, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x07, 0x04, 0x01,
+  0x0B, 0x08, 0x05, 0x02, 0x0C, 0x09, 0x06, 0x03, 0x0D, 0xFF, 0x00, 0x0B,
+  0x04, 0x0A, 0x05, 0x09, 0x03, 0x08, 0x01, 0x07, 0x02, 0x06, 0x17, 0x11,
+  0x16, 0x10, 0x15, 0x0F, 0x14, 0x0E, 0x13, 0x0D, 0x12, 0x0C, 0xFF, 0xFF,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x3C, 0x3C, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x34, 0x00, 0x01, 0x00,
+  0x00, 0xFD, 0x9E, 0x44, 0x33, 0x02, 0xA2, 0x07, 0x3A, 0x00, 0x14, 0x00,
+  0x85, 0x20, 0x46, 0x41, 0x00, 0x00, 0x77, 0x13, 0x08, 0x83, 0x01,
+};
+
+STATIC
+BOOLEAN
+Gt1xWriteReg (
+  IN UINT16  Reg,
+  IN UINT8   *Buf,
+  IN UINTN   Len
+  );
+
+// GT1x reset status command: 0x8041..0x8043 = 00 56 AA, then 0x8040 = AA.
+STATIC
+VOID
+Gt1xSetResetStatus (VOID)
+{
+  UINT8 V[4] = { 0xAA, 0x00, 0x56, 0xAA };
+  Gt1xWriteReg (0x8041, &V[1], 3);
+  Gt1xWriteReg (0x8040, &V[0], 1);
+}
+
+// Send the GT1x configuration (239 bytes) to register 0x8050 with checksum.
+STATIC
+BOOLEAN
+Gt1xSendConfig (VOID)
+{
+  UINT8   Cfg[sizeof (mGt1xCfg)];
+  UINTN   i;
+  UINT16  Sum;
+  BOOLEAN Ok;
+
+  for (i = 0; i < sizeof (mGt1xCfg); i++) Cfg[i] = mGt1xCfg[i];
+  Sum = 0;
+  for (i = 0; i < sizeof (Cfg) - 3; i += 2) {
+    Sum = (UINT16)(Sum + (((UINT16)Cfg[i] << 8) | Cfg[i + 1]));
+  }
+  Sum = (UINT16)(0 - Sum);
+  Cfg[sizeof (Cfg) - 3] = (UINT8)(Sum >> 8);
+  Cfg[sizeof (Cfg) - 2] = (UINT8)(Sum & 0xFF);
+  Cfg[sizeof (Cfg) - 1] = 0x01;
+
+  Ok = Gt1xWriteReg (0x8050, Cfg, sizeof (Cfg));
+  if (Ok) gBS->Stall (200000);   // 200 ms for the chip to store config
+  return Ok;
+}
+
 // ---- GT1x register access (16-bit register address, big-endian) --------------
 STATIC
 BOOLEAN
@@ -198,12 +264,17 @@ Gt1xWriteReg (
   UINTN i;
 
   I2cStart();
-  if (!I2cWriteByte ((UINT8)((GT1X_I2C_ADDR << 1) | 0))) { I2cStop(); return FALSE; }
-  I2cWriteByte ((UINT8)(Reg >> 8));
-  I2cWriteByte ((UINT8)(Reg & 0xFF));
-  for (i = 0; i < Len; i++) I2cWriteByte (Buf[i]);
+  if (!I2cWriteByte ((UINT8)((GT1X_I2C_ADDR << 1) | 0))) goto fail;
+  if (!I2cWriteByte ((UINT8)(Reg >> 8))) goto fail;
+  if (!I2cWriteByte ((UINT8)(Reg & 0xFF))) goto fail;
+  for (i = 0; i < Len; i++) {
+    if (!I2cWriteByte (Buf[i])) goto fail;
+  }
   I2cStop();
   return TRUE;
+fail:
+  I2cStop();
+  return FALSE;
 }
 
 STATIC
@@ -235,8 +306,9 @@ STATIC EFI_ABSOLUTE_POINTER_MODE  mTouchMode = {
   0                 // Attributes
 };
 
-STATIC EFI_EVENT  mTouchEvent;
 STATIC UINT64     mLastX = 0, mLastY = 0;
+STATIC UINT32     mTouchCalls = 0;
+STATIC UINT32     mTouchHits  = 0;
 
 STATIC
 EFI_STATUS
@@ -261,6 +333,10 @@ TouchGetState (
   UINT8 Data[8 * 5 + 2];
   UINTN Fingers;
   UINT16 X, Y;
+  UINT8  Zero = 0;
+
+  mTouchCalls++;
+  MmioWrite32 (0xBFFC0004, mTouchCalls);   // GetState call counter
 
   State->CurrentX      = mLastX;
   State->CurrentY      = mLastY;
@@ -268,13 +344,26 @@ TouchGetState (
 
   // Read touch status. 0x814E: bit7=ready, bits[3:0]=finger count.
   if (!Gt1xReadReg (0x814E, &Status, 1)) {
+    MmioWrite32 (0xBFFC0008, 0xDEAD0000);  // I2C read failed
     return EFI_DEVICE_ERROR;
   }
-  if ((Status & 0x80) == 0 || (Status & 0x0F) == 0) {
-    return EFI_NOT_READY;   // no new touch data
+  MmioWrite32 (0xBFFC0008, (UINT32)Status); // raw last status byte
+
+  if (Status == 0x00) {
+    // GT1x: status 0 means firmware/config not ready.
+    return EFI_NOT_READY;
+  }
+  if ((Status & 0x80) == 0) {
+    // No new data; ack the status as the vendor driver does.
+    Gt1xWriteReg (0x814E, &Zero, 1);
+    return EFI_NOT_READY;
   }
 
   Fingers = Status & 0x0F;
+  if (Fingers == 0) {
+    Gt1xWriteReg (0x814E, &Zero, 1);
+    return EFI_NOT_READY;
+  }
   if (Fingers > 5) Fingers = 5;
 
   if (!Gt1xReadReg (0x814F, Data, (UINTN)(8 * Fingers + 2))) {
@@ -285,6 +374,14 @@ TouchGetState (
   X = (UINT16)(((UINT16)Data[2] << 8) | Data[1]);
   Y = (UINT16)(((UINT16)Data[4] << 8) | Data[3]);
 
+  MmioWrite32 (0xBFFC000C, ((UINT32)X << 16) | Y);       // last X/Y
+  MmioWrite32 (0xBFFC0014, ((UINT32)Data[0] << 24) | ((UINT32)Data[1] << 16) |
+                           ((UINT32)Data[2] << 8)  | (UINT32)Data[3]);
+  MmioWrite32 (0xBFFC0018, ((UINT32)Data[4] << 24) | ((UINT32)Data[5] << 16) |
+                           ((UINT32)Data[6] << 8)  | (UINT32)Data[7]);
+  mTouchHits++;
+  MmioWrite32 (0xBFFC0010, mTouchHits);                  // touch report count
+
   State->CurrentX      = X;
   State->CurrentY      = Y;
   State->ActiveButtons = EFI_ABSP_TouchActive;
@@ -293,10 +390,7 @@ TouchGetState (
   mLastY = Y;
 
   // Acknowledge / clear the touch flag so the next sample can arrive.
-  {
-    UINT8 Zero = 0;
-    Gt1xWriteReg (0x814E, &Zero, 1);
-  }
+  Gt1xWriteReg (0x814E, &Zero, 1);
 
   return EFI_SUCCESS;
 }
@@ -337,6 +431,11 @@ Gt1xInit (
   gBS->Stall (50000);
   TouchStatus (0x54530003);  // reset sequence done
 
+  // GT1x reset-status command (needed before reading version / sending config)
+  Gt1xSetResetStatus ();
+  gBS->Stall (10000);
+  TouchStatus (0x54530008);  // reset-status command sent
+
   // Try to read product ID @ 0x8140 (12 bytes)
   if (!Gt1xReadReg (0x8140, Product, 12)) {
     TouchStatus (0x54E00001);  // no I2C ACK on product id read
@@ -344,8 +443,18 @@ Gt1xInit (
     return FALSE;
   }
   TouchStatus (0x54530004);  // product id read OK
-  DEBUG ((DEBUG_ERROR, "[a57] touch: product id: %a ver=0x%02x%02x\n",
-          Product, Product[10], Product[11]));
+  DEBUG ((DEBUG_ERROR,
+          "[a57] touch: product id %02x %02x %02x %02x ver=0x%02x%02x\n",
+          Product[0], Product[1], Product[2], Product[3],
+          Product[10], Product[11]));
+
+  // Send the 239-byte GT1x config (same array as the OPPO kernel driver).
+  if (!Gt1xSendConfig ()) {
+    TouchStatus (0x54E00005);  // config send failed (I2C NACK)
+    DEBUG ((DEBUG_ERROR, "[a57] touch: config send FAILED\n"));
+    return FALSE;
+  }
+  TouchStatus (0x54530007);  // config sent OK
 
   // Clear any pending touch flag
   Gt1xWriteReg (0x814E, &Zero, 1);
