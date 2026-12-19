@@ -1,11 +1,14 @@
 // per-device BSP DXEs for OPPO A57 (a57)
 //
-// ACPI tables and the mainline FDT blob that other devices ship here are
-// intentionally omitted: the firmware currently runs DSDT-less.
+// Minimal ACPI tables (FADT/MADT/GTDT built in code, DSDT compiled from ASL)
+// are installed by A57AcpiDxe so that Windows can bring up the CPUs/GIC/timer.
 
 // Volume Up/Down on TLMM GPIO 127/128 -> EFI_SIMPLE_TEXT_INPUT_PROTOCOL
 // Short press moves the selection down, a >=800 ms hold acts as Enter.
 INF Platform/OPPO/msm8937/ButtonsDxe/ButtonsDxe.inf
+
+// ACPI tables for Windows on ARM
+INF Platform/OPPO/msm8937/AcpiDxe/A57AcpiDxe.inf
 
 //
 // eMMC over SDCC1.
