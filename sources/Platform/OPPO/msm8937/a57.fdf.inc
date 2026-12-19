@@ -13,24 +13,8 @@ INF Platform/OPPO/msm8937/AcpiDxe/A57AcpiDxe.inf
 // Goodix GT1x touchscreen -> AbsolutePointer for SimpleInit
 INF Platform/OPPO/msm8937/GoodixTouchDxe/GoodixTouchDxe.inf
 
-//
-// eMMC over SDCC1.
-//   SdhcPlatformDxe          registers 0x07824900 as a non-discoverable device
-//   NonDiscoverablePciDeviceDxe  turns it into a fake PCI IO instance
-//   SdMmcPciHcDxe            drives the SDHCI controller (SdMmcPassThru)
-//   EmmCxe                   enumerates the eMMC and produces BlockIo
-//
-INF Platform/OPPO/msm8937/SdhcPlatformDxe/SdhcPlatformDxe.inf
-INF MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
-INF MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.inf
-INF MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
-INF MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
-
-// eMMC bring-up diagnostic application
-INF Platform/OPPO/msm8937/MmcProbe/MmcProbe.inf
-
-// fast storage diagnostic application
-INF Platform/OPPO/msm8937/A57SdDiag/A57SdDiag.inf
+// microSD (SDCC2) via Qualcomm LK MMCHS driver (BlockIo -> FAT)
+INF MSM8909Pkg/Drivers/SdhciMMCHSDxe/SdhciMMCHS.inf
 
 //
 // Auto-run storage probe at shell start, so the result is visible without
