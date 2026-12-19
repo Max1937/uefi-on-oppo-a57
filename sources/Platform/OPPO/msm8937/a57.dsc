@@ -56,6 +56,8 @@
   MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
   MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.inf
   MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
+  # microSD card bus driver (SDHCI pass-thru -> BlockIo/FAT)
+  MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
 
   # eMMC bring-up diagnostic application (invoked from startup.nsh)
   Platform/OPPO/msm8937/MmcProbe/MmcProbe.inf
