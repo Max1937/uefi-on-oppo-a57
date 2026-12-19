@@ -65,6 +65,10 @@ TouchStatus (
   MmioWrite32 (TOUCH_STATUS_ADDR, Code);
 }
 
+// MSM TLMM: OE bit9 = 1 means OUTPUT ENABLE, 0 means input.
+// (Confirmed by lk2nd tlmm.c: TLMM_CFG_OE=BIT(9), output_enable sets it.)
+#define GPIO_OE_BIT  0x200U
+
 STATIC
 VOID
 GpioConfigOutput (
@@ -72,8 +76,8 @@ GpioConfigOutput (
   IN BOOLEAN High
   )
 {
-  // GPIO function, no pull, output enabled (OE bit9 = 0)
-  MmioWrite32 (GPIO_CTL (Pin), 0x0);
+  // GPIO function, no pull, OUTPUT (OE bit9 = 1)
+  MmioWrite32 (GPIO_CTL (Pin), GPIO_OE_BIT);
   MmioWrite32 (GPIO_IO (Pin), High ? 0x2U : 0x0U);
 }
 
@@ -84,8 +88,8 @@ GpioConfigInput (
   IN BOOLEAN PullUp
   )
 {
-  // OE bit9 = 1 -> input; pull[1:0] = 3 for pull-up, 0 for no pull
-  MmioWrite32 (GPIO_CTL (Pin), PullUp ? 0x203U : 0x200U);
+  // INPUT (OE bit9 = 0); pull[1:0] = 3 for pull-up, 0 for no pull
+  MmioWrite32 (GPIO_CTL (Pin), PullUp ? 0x3U : 0x0U);
 }
 
 STATIC
