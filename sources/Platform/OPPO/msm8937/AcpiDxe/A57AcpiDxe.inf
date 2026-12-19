@@ -1,0 +1,34 @@
+## @file
+#  ACPI table installer for OPPO A57 (MSM8937/MSM8940).
+#
+#  FADT/MADT/GTDT are built from C structures in A57AcpiDxe.c.
+#  DsdtAml.c is generated at build time from DSDT.asl by iasl (build script).
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = A57AcpiDxe
+  FILE_GUID                      = C0FFEE00-5A57-4D78-8937-0A57ACD10001
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = A57AcpiDxeEntryPoint
+
+[Sources.common]
+  A57AcpiDxe.c
+  DsdtAml.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  BaseLib
+  BaseMemoryLib
+
+[Protocols]
+  gEfiAcpiTableProtocolGuid
+
+[Depex]
+  gEfiAcpiTableProtocolGuid
