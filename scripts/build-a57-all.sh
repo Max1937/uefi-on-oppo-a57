@@ -20,6 +20,8 @@ cp "$SRC/Silicon/Qualcomm/msm8937/SimpleFbDxe.c" Silicon/Qualcomm/QcomPkg/Driver
 cp "$SRC/tools/BootShim/BootShim-a57.S" tools/BootShim/BootShim.S
 # [a57] mirror SerialPortLib DEBUG output into ramoops so DXE crash logs survive
 cp "$SRC/Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
+# [a57] auto-reset instead of hanging on unhandled exception (APCS watchdog)
+cp "$SRC/Silicon/Qualcomm/QcomPkg/Library/DefaultExceptionHandlerLib/AArch64/DefaultExceptionHandler.c" Common/edk2/ArmPkg/Library/DefaultExceptionHandlerLib/AArch64/DefaultExceptionHandler.c
 
 echo "--- fingerprints (verify what got installed) ---"
 md5sum Platform/OPPO/msm8937/a57.dsc \
