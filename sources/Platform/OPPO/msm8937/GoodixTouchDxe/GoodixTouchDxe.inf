@@ -1,0 +1,30 @@
+## @file
+#  Goodix GT1x touchscreen driver for OPPO A57.
+#  Bit-banged I2C on TLMM GPIO10/11 -> EFI_ABSOLUTE_POINTER_PROTOCOL.
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = GoodixTouchDxe
+  FILE_GUID                      = D5A70017-8937-4A53-8C0D-A5700C000001
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = GoodixTouchDxeEntryPoint
+
+[Sources.common]
+  GoodixTouchDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  BaseLib
+  IoLib
+
+[Protocols]
+  gEfiAbsolutePointerProtocolGuid
+
+[Depex]
+  TRUE
