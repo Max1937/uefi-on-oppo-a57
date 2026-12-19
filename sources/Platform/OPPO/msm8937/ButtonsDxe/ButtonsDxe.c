@@ -61,6 +61,118 @@ STATIC EFI_INPUT_KEY  mQueue[KEY_QUEUE_SIZE];
 STATIC UINTN          mQueueHead;
 STATIC UINTN          mQueueTail;
 
+/*
+ * [a57] PM8937 power key (KPDPWR) via SPMI PMIC arbiter v2.
+ *
+ * Stock DT: /soc/qcom,spmi@200f000/qcom,pm8937@0/qcom,power-on@800/qcom,pon_1
+ *   linux,code = 0x74 (KEY_POWER).
+ * PON peripheral base 0x800 -> SPMI peripheral ID 0x08, PON_INT_RT_STS
+ * offset 0x10, KPDPWR status = bit0.
+ *
+ * Register flow copied from upstream lk2nd (msm8916-mainline/lk2nd):
+ *   platform/msm_shared/spmi.c        (SPMI_CORE_V2 read command)
+ *   dev/pmic/pm8x41/pm8x41.c          (pm8x41_reg_read / pwrkey status)
+ * Reads use the observer (OBS) channel window at 0x02C00000.
+ */
+#define A57_SPMI_CORE_BASE    0x0200F000U   /* HW version + channel table */
+#define A57_SPMI_OBS_BASE     0x02C00000U   /* observer channel registers */
+#define A57_SPMI_MAX_PERIPH   256U
+#define A57_SPMI_CHNL_STRIDE  0x8000U
+#define A57_SPMI_PON_PERIPH   0x08U
+#define A57_SPMI_PON_INT_RT   0x10U
+#define A57_SPMI_VER_V2       0x20010000U
+
+STATIC UINT8    mA57SpmiChnl[4096];
+STATIC BOOLEAN  mA57SpmiReady;
+STATIC UINT32   mA57SpmiVersion;
+STATIC BOOLEAN  mA57PowerDown;
+
+STATIC
+BOOLEAN
+A57SpmiInit (
+  VOID
+  )
+{
+  UINT32  Index;
+  UINT32  Value;
+  UINT32  Sid;
+  UINT32  Ppid;
+
+  if (mA57SpmiReady) {
+    return TRUE;
+  }
+
+  mA57SpmiVersion = MmioRead32 (A57_SPMI_CORE_BASE);
+  SetMem (mA57SpmiChnl, sizeof (mA57SpmiChnl), 0xFF);
+
+  if (mA57SpmiVersion < A57_SPMI_VER_V2) {
+    /* V1 arbiter does not use the channel lookup table; not supported here. */
+    DEBUG ((DEBUG_ERROR, "[a57] SPMI: unexpected HW version 0x%08x, power key off
+", mA57SpmiVersion));
+    return FALSE;
+  }
+
+  for (Index = 0; Index < A57_SPMI_MAX_PERIPH; Index++) {
+    Value = MmioRead32 (A57_SPMI_CORE_BASE + 0x800 + 4 * Index);
+    Sid   = (Value >> 16) & 0xF;
+    Ppid  = (Value >> 8) & 0xFF;
+    mA57SpmiChnl[(Sid << 8) | Ppid] = (UINT8)Index;
+  }
+
+  mA57SpmiReady = TRUE;
+  DEBUG ((
+    DEBUG_ERROR,
+    "[a57] SPMI v=0x%08x chnl(PON)=%u\n",
+    mA57SpmiVersion,
+    mA57SpmiChnl[A57_SPMI_PON_PERIPH]
+    ));
+  return TRUE;
+}
+
+STATIC
+INT32
+A57SpmiReadPonStatus (
+  VOID
+  )
+{
+  UINT32  Channel;
+  UINT32  Command;
+  UINT32  Status;
+  UINT32  Spin;
+  UINT32  Value;
+
+  if (!mA57SpmiReady) {
+    return -1;
+  }
+
+  Channel = mA57SpmiChnl[A57_SPMI_PON_PERIPH];   /* slave id 0, peripheral 0x08 */
+  if (Channel == 0xFF) {
+    return -1;
+  }
+
+  MmioWrite32 (A57_SPMI_OBS_BASE + 0x04 + Channel * A57_SPMI_CHNL_STRIDE, 0);
+
+  /* opcode 0x01 = EXT_REG_READ_LONG, offset 0x10, byte count 0 (1 byte). */
+  Command = (0x01U << 27) | ((UINT32)A57_SPMI_PON_INT_RT << 4);
+  MmioWrite32 (A57_SPMI_OBS_BASE + Channel * A57_SPMI_CHNL_STRIDE, Command);
+
+  for (Spin = 0; Spin < 200000; Spin++) {
+    Status = MmioRead32 (A57_SPMI_OBS_BASE + 0x08 + Channel * A57_SPMI_CHNL_STRIDE);
+    if (Status != 0) {
+      break;
+    }
+    CpuPause ();
+  }
+
+  if (Spin == 200000 || Status != 1) {
+    DEBUG ((DEBUG_ERROR, "[a57] SPMI PON read failed, status=0x%08x\n", Status));
+    return -1;
+  }
+
+  Value = MmioRead32 (A57_SPMI_OBS_BASE + 0x18 + Channel * A57_SPMI_CHNL_STRIDE);
+  return (INT32)(Value & 0xFF);
+}
+
 STATIC
 VOID
 QueuePush (
@@ -147,6 +259,29 @@ SampleKeys (
       QueuePush (&Key);
     }
   }
+
+  //
+  // [a57] PMIC power key: poll PON_INT_RT_STS bit0 via SPMI, emit Enter once.
+  //
+  if (mA57SpmiReady) {
+    INT32 Pon = A57SpmiReadPonStatus ();
+
+    if (Pon >= 0) {
+      BOOLEAN Pressed = (BOOLEAN)((Pon & 1) != 0);
+
+      if (Pressed && !mA57PowerDown) {
+        EFI_INPUT_KEY EnterKey;
+
+        mA57PowerDown  = TRUE;
+        EnterKey.ScanCode    = SCAN_NULL;
+        EnterKey.UnicodeChar = CHAR_CARRIAGE_RETURN;
+        QueuePush (&EnterKey);
+        DEBUG ((DEBUG_ERROR, "[a57] power key -> ENTER\n"));
+      } else if (!Pressed && mA57PowerDown) {
+        mA57PowerDown = FALSE;
+      }
+    }
+  }
 }
 
 STATIC
@@ -230,6 +365,8 @@ ButtonsDxeEntryPoint (
   UINTN       Index;
 
   DEBUG ((DEBUG_ERROR, "[a57] ButtonsDxe: start (poll-on-read)\n"));
+
+  A57SpmiInit ();
 
   for (Index = 0; Index < KEY_PIN_COUNT; Index++) {
     ConfigureKeyGpio (mKeyPins[Index]);
