@@ -29,7 +29,7 @@ UINTN delay   = FixedPcdGet32(PcdMipiFrameBufferDelay);
  *
  * The framebuffer console scrolls, so on a DXE exception the useful lines are
  * lost. Mirror every SerialPortWrite() byte into the lk2nd ramoops DUMP region
- * at 0xBFF80010..0xBFFF9FFF (record 0 is our stage word at 0xBFF80000).
+ * at 0xBFF80010..0xBFFBFFFF (record 0 is our stage word at 0xBFF80000).
  * lk2nd leaves this DRAM untouched across a UEFI crash, and we can retrieve
  * the whole thing with:
  *
@@ -40,7 +40,7 @@ UINTN delay   = FixedPcdGet32(PcdMipiFrameBufferDelay);
  * A57LogStage(); our ASCII ring starts at +0x10 and is 0x9FF0 bytes.
  */
 #define A57_RAMLOG_BASE   ((UINTN)0xBFF80010)
-#define A57_RAMLOG_SIZE   (0x9FF0)
+#define A57_RAMLOG_SIZE   (0x3FFF0)   /* 0xBFF80010..0xBFFBFFFF, fills DUMP region */
 
 STATIC volatile UINTN mA57RamLogPos = 0;
 
