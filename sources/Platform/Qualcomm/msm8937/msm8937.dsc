@@ -24,7 +24,7 @@
   #
   # DRAM: 3 GiB at 0x4000_0000 (measured, memory node of the live DTB)
   #
-  gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
+  gArmTokenSpaceGuid.PcdSystemMemoryBase|0x20000000
   gArmTokenSpaceGuid.PcdSystemMemorySize|0xC0000000
 
   gArmTokenSpaceGuid.PcdCpuVectorBaseAddress|0x91400000     # CPU Vectors
