@@ -216,6 +216,11 @@ for a, b in [('SDC1_CLK_HDRV_CTL_OFF', 'SDC2_CLK_HDRV_CTL_OFF'),
              ('SDC1_CMD_PULL_CTL_OFF', 'SDC2_CMD_PULL_CTL_OFF'),
              ('SDC1_DATA_PULL_CTL_OFF', 'SDC2_DATA_PULL_CTL_OFF')]:
     s = s.replace(a, b)
+# remove local tlmm helper functions (GpioTlmmImplLib already provides these symbols)
+s, n = re.subn(r'static void tlmm_set_pins\b.*?\n\}\n\nvoid tlmm_set_pull_ctrl\b.*?\n\}\n', '', s, count=1, flags=re.S)
+if n != 1:
+    print('failed to remove local TLMM helpers')
+    sys.exit(1)
 s, n = re.subn(r'(^[ \t]*)set_sdc_power_ctrl\(2\);[ \t]*$',
                r'\1// [a57] microSD VDD enable (vdd-gpio-en = TLMM GPIO96)\n'
                r'\1gGpioTlmm->DirectionOutput (96, 1);\n'
