@@ -85,16 +85,16 @@ if not os.path.exists(out) or open(out).read() != text:
 print('DsdtAml.c generated from %d AML bytes' % len(aml))
 PYEOF
 
-echo "===== 2. patch SdMmcPciHcDxe for soldered eMMC ====="
+echo "===== 2. patch SdMmcPciHcDxe MediaPresent (GPIO card detect) ====="
 python3 - <<'PYEOF'
 p = 'Common/edk2/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHci.c'
 s = open(p).read()
 old = """  if ((PresentState & BIT16) != 0) {
-     *MediaPresent = TRUE;
-   } else {
-     *MediaPresent = FALSE;
-   }"""
-new = """  // [a57] soldered eMMC does not assert Card Inserted.
+    *MediaPresent = TRUE;
+  } else {
+    *MediaPresent = FALSE;
+  }"""
+new = """  // [a57] card detect is GPIO67, not SDHCI PresentState.BIT16.
   *MediaPresent = TRUE;
   (VOID)PresentState;"""
 if new in s:
