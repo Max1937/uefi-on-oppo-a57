@@ -62,6 +62,9 @@
   # eMMC bring-up diagnostic application (invoked from startup.nsh)
   Platform/OPPO/msm8937/MmcProbe/MmcProbe.inf
 
+  # fast storage diagnostic app (writes summary to 0xBFFD0100)
+  Platform/OPPO/msm8937/A57SdDiag/A57SdDiag.inf
+
   # Minimal ACPI tables (DSDT/FADT/MADT/GTDT) for Windows on ARM
   Platform/OPPO/msm8937/AcpiDxe/A57AcpiDxe.inf
 
