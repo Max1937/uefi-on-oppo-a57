@@ -44,12 +44,69 @@ UINTN delay   = FixedPcdGet32(PcdMipiFrameBufferDelay);
 
 STATIC volatile UINTN mA57RamLogPos = 0;
 
+/* [a57] drop high-volume memory-management chatter so the ring retains the
+ * meaningful driver/driver-bind events right up to the crash. */
+STATIC
+BOOLEAN
+A57Prefix (IN CONST CHAR8 *S, IN UINTN Len, IN CONST CHAR8 *P)
+{
+  UINTN i = 0;
+  while (P[i] != 0) {
+    if (i >= Len || S[i] != P[i]) return FALSE;
+    i++;
+  }
+  return TRUE;
+}
+
+STATIC
+BOOLEAN
+A57IsNoise (IN CONST UINT8 *Buffer, IN UINTN Len)
+{
+  CONST CHAR8 *S = (CONST CHAR8 *)Buffer;
+  while (Len > 0 && (*S == ' ' || *S == '\t')) { S++; Len--; }
+  if (Len == 0) return FALSE;
+  #define A57_NOISE(x) if (A57Prefix(S, Len, x)) return TRUE
+  A57_NOISE("AllocatePool");
+  A57_NOISE("FreePool");
+  A57_NOISE("ConvertRange");
+  A57_NOISE("AddRange");
+  A57_NOISE("InstallProtocolInterface");
+  A57_NOISE("ProtectUefiImage");
+  A57_NOISE("SetUefiImageMemoryAttributes");
+  A57_NOISE("UpdateRegionMapping");
+  A57_NOISE("SystemMem");
+  A57_NOISE("MMIO");
+  A57_NOISE("NonExist");
+  A57_NOISE("Reserved");
+  A57_NOISE("Memory Allocation");
+  A57_NOISE("Section -");
+  A57_NOISE("ImageCode");
+  A57_NOISE("Image -");
+  A57_NOISE("ImageRecordCount");
+  A57_NOISE("VirtualSize");
+  A57_NOISE("VirtualAddress");
+  A57_NOISE("SizeOfRawData");
+  A57_NOISE("PointerTo");
+  A57_NOISE("NumberOf");
+  A57_NOISE("Characteristics");
+  A57_NOISE("FV Hob");
+  A57_NOISE("FV2 Hob");
+  A57_NOISE("DxeMain:");
+  A57_NOISE("GCD:");
+  #undef A57_NOISE
+  return FALSE;
+}
+
 STATIC
 VOID
 A57RamLogWrite (IN CONST UINT8 *Buffer, IN UINTN NumberOfBytes)
 {
   volatile UINT8 *Log = (volatile UINT8 *)A57_RAMLOG_BASE;
   UINTN i;
+
+  if (A57IsNoise(Buffer, NumberOfBytes)) {
+    return;
+  }
 
   if (mA57RamLogPos >= A57_RAMLOG_SIZE) {
     mA57RamLogPos = 0;
