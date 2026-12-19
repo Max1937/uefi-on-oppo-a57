@@ -9,19 +9,39 @@ export USE_IASL=true
 
 SRC="$HOME/uefi-on-oppo-a57/sources"
 
-echo "===== 1. install ALL sources (whole tree copy) ====="
-cp -r "$SRC"/* "$HOME/edk2-msm/"
+# [a57] incremental helper: only touch files whose content actually changed,
+# so cached edk2-msm object files are reused instead of rebuilt every run.
+sync_src() {
+  if command -v rsync >/dev/null 2>&1; then
+    rsync -a --checksum --exclude='.git' "$SRC"/ "$HOME/edk2-msm"/
+  else
+    ( cd "$SRC" && find . -type f -print0 ) | while IFS= read -r -d '' f; do
+      src="$SRC/$f"; dst="$HOME/edk2-msm/$f"
+      if [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; then
+        mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"
+      fi
+    done
+  fi
+}
+copy_if_changed() {
+  local s="$1" d="$2"
+  if [ -f "$d" ] && cmp -s "$s" "$d"; then return 0; fi
+  cp "$s" "$d"
+}
+
+echo "===== 1. install ALL sources (incremental content sync) ====="
+sync_src
 
 echo "--- overlay modified SEC/DXE files onto QcomPkg ---"
 # Our Pi.c / SimpleFbDxe.c live under Silicon/Qualcomm/msm8937 in sources/;
 # the DSC still builds the QcomPkg copies, so overwrite them here.
-cp "$SRC/Silicon/Qualcomm/msm8937/Pi.c" Silicon/Qualcomm/QcomPkg/PrePi/Pi.c
-cp "$SRC/Silicon/Qualcomm/msm8937/SimpleFbDxe.c" Silicon/Qualcomm/QcomPkg/Drivers/SimpleFbDxe/SimpleFbDxe.c
-cp "$SRC/tools/BootShim/BootShim-a57.S" tools/BootShim/BootShim.S
+copy_if_changed "$SRC/Silicon/Qualcomm/msm8937/Pi.c" Silicon/Qualcomm/QcomPkg/PrePi/Pi.c
+copy_if_changed "$SRC/Silicon/Qualcomm/msm8937/SimpleFbDxe.c" Silicon/Qualcomm/QcomPkg/Drivers/SimpleFbDxe/SimpleFbDxe.c
+copy_if_changed "$SRC/tools/BootShim/BootShim-a57.S" tools/BootShim/BootShim.S
 # [a57] mirror SerialPortLib DEBUG output into ramoops so DXE crash logs survive
-cp "$SRC/Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
+copy_if_changed "$SRC/Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
 # [a57] auto-reset instead of hanging on unhandled exception (APCS watchdog)
-cp "$SRC/Silicon/Qualcomm/QcomPkg/Library/DefaultExceptionHandlerLib/AArch64/DefaultExceptionHandler.c" Common/edk2/ArmPkg/Library/DefaultExceptionHandlerLib/AArch64/DefaultExceptionHandler.c
+copy_if_changed "$SRC/Silicon/Qualcomm/QcomPkg/Library/DefaultExceptionHandlerLib/AArch64/DefaultExceptionHandler.c" Common/edk2/ArmPkg/Library/DefaultExceptionHandlerLib/AArch64/DefaultExceptionHandler.c
 
 echo "--- fingerprints (verify what got installed) ---"
 md5sum Platform/OPPO/msm8937/a57.dsc \
@@ -65,7 +85,7 @@ else:
     print('PATTERN NOT FOUND - check QcomCommonDsc.inc')
 PYEOF
 
-echo "===== 3. clean build ====="
-rm -rf Build/a57
+echo "===== 3. incremental build (CLEAN=1 forces clean) ====="
+if [ "${CLEAN:-0}" = "1" ]; then rm -rf Build/a57; fi
 ./build.sh -d a57 -t GCC5 -r RELEASE -b 2>&1 | tee "$HOME/a57-build-inner.log"
 echo "===== done: Build/a57/RELEASE_GCC5/boot.img ====="
