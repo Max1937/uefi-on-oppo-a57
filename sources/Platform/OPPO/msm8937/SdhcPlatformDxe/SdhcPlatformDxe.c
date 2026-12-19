@@ -253,8 +253,25 @@ SdhcPlatformDxeEntryPoint (
   ScratchWrite (11, MmioRead32 (SDCC1_CORE_BASE + SDCC_MCI_HC_MODE));
 
   //
-  // ---- SDCC2 (microSD): clock tree must be brought up first ----
+  // ---- SDCC2 (microSD): power + clock tree must be brought up first ----
   //
+  // OPPO A57 drives the microSD VDD through an external load switch enabled
+  // by TLMM GPIO96 (vdd-gpio-en = <&tlmm 96 0x1> in the stock DTS).  The OPPO
+  // kernel does gpio_direction_output(GPIO96, 1) in sdhci_msm_setup_vreg().
+  // Without this the card has no power and SdDxe never sees it.
+  // TLMM: ctl = 0x01000000 + n*0x1000, io = ctl + 4.
+  {
+    UINT32 GpioCtl = 0x01000000U + 96U * 0x1000U;   // 0x01060000
+    UINT32 GpioIo  = GpioCtl + 4;
+    ScratchWrite (25, MmioRead32 (GpioCtl));
+    ScratchWrite (26, MmioRead32 (GpioIo));
+    MmioWrite32 (GpioCtl, 0x0);   // GPIO function, no pull, output enabled (OE bit9=0)
+    MmioWrite32 (GpioIo, 0x2);    // OUT bit1 = 1 -> drive high -> SD VDD on
+    gBS->Stall (20000);           // 20 ms, like the kernel's first_pwr_on delay
+    ScratchWrite (27, MmioRead32 (GpioCtl));
+    ScratchWrite (28, MmioRead32 (GpioIo));
+  }
+
   ScratchWrite (12, MmioRead32 (GCC_SDCC2_BCR));
   ScratchWrite (13, MmioRead32 (GCC_SDCC2_APPS_CBCR));
   ScratchWrite (14, MmioRead32 (GCC_SDCC2_AHB_CBCR));
