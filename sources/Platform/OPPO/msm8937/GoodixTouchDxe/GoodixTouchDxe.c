@@ -373,17 +373,21 @@ GoodixTouchDxeEntryPoint (
     return EFI_DEVICE_ERROR;
   }
 
-  // Create a notification event for get-state changes
+  // WaitForInput must be an EVT_NOTIFY_WAIT event (per UEFI spec).
+  // SimpleInit polls GetState() directly, but keep a valid event for other
+  // consumers. EVT_NOTIFY_SIGNAL + NULL callback was rejected by this build.
   Status = gBS->CreateEvent (
-                  EVT_NOTIFY_SIGNAL,
+                  EVT_NOTIFY_WAIT,
                   TPL_CALLBACK,
                   NULL, NULL,
                   &mTouchEvent
                   );
   if (EFI_ERROR (Status)) {
+    TouchStatus (0x54E00004);  // CreateEvent failed
     DEBUG ((DEBUG_ERROR, "[a57] touch: CreateEvent failed %r\n", Status));
     return Status;
   }
+  TouchStatus (0x54530005);  // event created (still 0x05 family)
   mTouchProtocol.WaitForInput = mTouchEvent;
 
   Handle = NULL;
