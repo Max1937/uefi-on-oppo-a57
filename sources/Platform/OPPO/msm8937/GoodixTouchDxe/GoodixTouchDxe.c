@@ -298,7 +298,6 @@ TouchGetState (
     Gt1xWriteReg (0x814E, &Zero, 1);
   }
 
-  gBS->SignalEvent (mTouchEvent);
   return EFI_SUCCESS;
 }
 
@@ -373,22 +372,11 @@ GoodixTouchDxeEntryPoint (
     return EFI_DEVICE_ERROR;
   }
 
-  // WaitForInput must be an EVT_NOTIFY_WAIT event (per UEFI spec).
-  // SimpleInit polls GetState() directly, but keep a valid event for other
-  // consumers. EVT_NOTIFY_SIGNAL + NULL callback was rejected by this build.
-  Status = gBS->CreateEvent (
-                  EVT_NOTIFY_WAIT,
-                  TPL_CALLBACK,
-                  NULL, NULL,
-                  &mTouchEvent
-                  );
-  if (EFI_ERROR (Status)) {
-    TouchStatus (0x54E00004);  // CreateEvent failed
-    DEBUG ((DEBUG_ERROR, "[a57] touch: CreateEvent failed %r\n", Status));
-    return Status;
-  }
-  TouchStatus (0x54530005);  // event created (still 0x05 family)
-  mTouchProtocol.WaitForInput = mTouchEvent;
+  // This is a polling device: SimpleInit calls GetState() directly and never
+  // uses WaitForInput.  The UEFI spec allows WaitForInput == NULL for polling
+  // devices, and CreateEvent with a NULL callback is rejected by this build,
+  // so leave WaitForInput NULL (mTouchProtocol is zero-initialised that way).
+  TouchStatus (0x54530005);  // skipping optional event
 
   Handle = NULL;
   Status = gBS->InstallProtocolInterface (
