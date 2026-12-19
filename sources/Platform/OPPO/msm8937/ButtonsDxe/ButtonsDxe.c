@@ -165,7 +165,8 @@ A57SpmiReadPonStatus (
   }
 
   if (Spin == 200000 || Status != 1) {
-    DEBUG ((DEBUG_ERROR, "[a57] SPMI PON read failed, status=0x%08x\n", Status));
+    DEBUG ((DEBUG_ERROR, "[a57] SPMI PON read failed, status=0x%08x; power key off\n", Status));
+    mA57SpmiReady = FALSE;
     return -1;
   }
 
