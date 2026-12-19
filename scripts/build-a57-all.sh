@@ -7,7 +7,7 @@ cd $HOME/edk2-msm || exit 1
 export PATH=$PATH:/usr/sbin
 export USE_IASL=true
 
-SRC="$HOME/uefi-on-oppo-a57/sources"
+SRC="$HOME/uefi-on-xiaomi-mido/sources"
 
 echo "===== 1. install ALL sources (whole tree copy) ====="
 cp -r "$SRC"/* "$HOME/edk2-msm/"
@@ -18,6 +18,8 @@ echo "--- overlay modified SEC/DXE files onto QcomPkg ---"
 cp "$SRC/Silicon/Qualcomm/msm8937/Pi.c" Silicon/Qualcomm/QcomPkg/PrePi/Pi.c
 cp "$SRC/Silicon/Qualcomm/msm8937/SimpleFbDxe.c" Silicon/Qualcomm/QcomPkg/Drivers/SimpleFbDxe/SimpleFbDxe.c
 cp "$SRC/tools/BootShim/BootShim-a57.S" tools/BootShim/BootShim.S
+# [a57] mirror SerialPortLib DEBUG output into ramoops so DXE crash logs survive
+cp "$SRC/Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" Silicon/Qualcomm/QcomPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
 
 echo "--- fingerprints (verify what got installed) ---"
 md5sum Platform/OPPO/msm8937/a57.dsc \
