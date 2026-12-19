@@ -64,3 +64,6 @@
 
   # Minimal ACPI tables (DSDT/FADT/MADT/GTDT) for Windows on ARM
   Platform/OPPO/msm8937/AcpiDxe/A57AcpiDxe.inf
+
+  # Goodix GT1x touchscreen -> EFI_ABSOLUTE_POINTER_PROTOCOL
+  Platform/OPPO/msm8937/GoodixTouchDxe/GoodixTouchDxe.inf
