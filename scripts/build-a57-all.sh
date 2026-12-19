@@ -49,6 +49,33 @@ md5sum Platform/OPPO/msm8937/a57.dsc \
        Platform/OPPO/msm8937/FdtBlob_compat/a57.dtb \
        Silicon/Qualcomm/msm8937/Library/PlatformPeiLib/PlatformPeiLib.inf
 
+echo "===== 1b. compile DSDT.asl -> DsdtAml.c ====="
+if ! command -v iasl >/dev/null 2>&1; then
+  echo "ERROR: iasl (acpica-tools) is required to compile DSDT.asl"
+  exit 1
+fi
+ASLDIR=Platform/OPPO/msm8937/AcpiDxe
+iasl -p "$ASLDIR/DSDT" "$ASLDIR/DSDT.asl" > "$HOME/iasl-a57.log" 2>&1 || {
+  cat "$HOME/iasl-a57.log"; exit 1;
+}
+python3 - <<'PYEOF'
+import os
+aml = open('Platform/OPPO/msm8937/AcpiDxe/DSDT.aml', 'rb').read()
+out = 'Platform/OPPO/msm8937/AcpiDxe/DsdtAml.c'
+lines = []
+lines.append('/* Auto-generated from DSDT.asl by iasl. Do not edit. */')
+lines.append('#include <Uefi.h>')
+lines.append('UINT8 gA57DsdtAml[] = {')
+for i in range(0, len(aml), 12):
+    lines.append('  ' + ', '.join('0x%02X' % b for b in aml[i:i+12]) + ',')
+lines.append('};')
+lines.append('UINT32 gA57DsdtAmlSize = sizeof (gA57DsdtAml);')
+text = '\n'.join(lines) + '\n'
+if not os.path.exists(out) or open(out).read() != text:
+    open(out, 'w').write(text)
+print('DsdtAml.c generated from %d AML bytes' % len(aml))
+PYEOF
+
 echo "===== 2. patch SdMmcPciHcDxe for soldered eMMC ====="
 python3 - <<'PYEOF'
 p = 'Common/edk2/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHci.c'
