@@ -52,6 +52,19 @@
 
 #define GT1X_I2C_ADDR   0x5DU   // 7-bit
 
+// Fixed-address status word (immune to ramoops ring wrap). Read with
+//   fastboot oem debug readl 0xBFFC0000
+// 0x5453xxxx = progress, 0x54E0xxxx = error.
+#define TOUCH_STATUS_ADDR  0xBFFC0000U
+STATIC
+VOID
+TouchStatus (
+  IN UINT32  Code
+  )
+{
+  MmioWrite32 (TOUCH_STATUS_ADDR, Code);
+}
+
 STATIC
 VOID
 GpioConfigOutput (
@@ -308,9 +321,12 @@ Gt1xInit (
 
   DEBUG ((DEBUG_ERROR, "[a57] touch: power on GPIO93/64/65\n"));
 
+  TouchStatus (0x54530001);  // entered Gt1xInit
+
   // 2.8V VDD via GPIO93, then 1.8V (pm8937_l6) is already on from lk2nd
   GpioConfigOutput (GT1X_GPIO_VDD, TRUE);
   gBS->Stall (20000);
+  TouchStatus (0x54530002);  // VDD on
 
   // select address sequence: IRQ low, reset low 2ms, reset high 8ms
   GpioConfigOutput (GT1X_GPIO_IRQ, FALSE);
@@ -320,17 +336,21 @@ Gt1xInit (
   gBS->Stall (8000);
   GpioConfigInput (GT1X_GPIO_IRQ, FALSE);   // IRQ input, no pull
   gBS->Stall (50000);
+  TouchStatus (0x54530003);  // reset sequence done
 
   // Try to read product ID @ 0x8140 (12 bytes)
   if (!Gt1xReadReg (0x8140, Product, 12)) {
+    TouchStatus (0x54E00001);  // no I2C ACK on product id read
     DEBUG ((DEBUG_ERROR, "[a57] touch: product id read FAILED (no I2C ACK)\n"));
     return FALSE;
   }
+  TouchStatus (0x54530004);  // product id read OK
   DEBUG ((DEBUG_ERROR, "[a57] touch: product id: %a ver=0x%02x%02x\n",
           Product, Product[10], Product[11]));
 
   // Clear any pending touch flag
   Gt1xWriteReg (0x814E, &Zero, 1);
+  TouchStatus (0x54530005);  // init complete
   return TRUE;
 }
 
@@ -345,8 +365,10 @@ GoodixTouchDxeEntryPoint (
   EFI_HANDLE  Handle;
 
   DEBUG ((DEBUG_ERROR, "[a57] GoodixTouchDxe start\n"));
+  TouchStatus (0x54530000);  // entry point reached
 
   if (!Gt1xInit()) {
+    TouchStatus (0x54E00002);  // init failed
     DEBUG ((DEBUG_ERROR, "[a57] touch: init failed, no pointer installed\n"));
     return EFI_DEVICE_ERROR;
   }
@@ -371,6 +393,11 @@ GoodixTouchDxeEntryPoint (
                   EFI_NATIVE_INTERFACE,
                   &mTouchProtocol
                   );
+  if (!EFI_ERROR (Status)) {
+    TouchStatus (0x54530006);  // AbsolutePointer installed OK
+  } else {
+    TouchStatus (0x54E00003);  // install failed
+  }
   DEBUG ((DEBUG_ERROR, "[a57] touch: install AbsolutePointer: %r\n", Status));
   return Status;
 }
