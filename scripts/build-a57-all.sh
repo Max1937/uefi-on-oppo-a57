@@ -53,7 +53,7 @@ python3 - <<'PYEOF'
 p = 'Silicon/Qualcomm/QcomPkg/QcomCommonDsc.inc'
 s = open(p).read()
 old = "  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000000"
-new = "  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x807B55FF"
+new = "  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0xE0000007"
 if old in s:
     open(p, 'w').write(s.replace(old, new))
     print('enabled full DEBUG print level in RELEASE')
