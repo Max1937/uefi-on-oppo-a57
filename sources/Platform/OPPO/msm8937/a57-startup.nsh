@@ -1,7 +1,4 @@
-echo "=== a57: enable SD card VDD (GPIO96 -> output high) ==="
-mm 0x01060000 0x00000000 1 4
-mm 0x01060004 0x00000002 1 4
-echo "=== rescan devices ==="
+echo "=== a57: rescan devices (SD VDD already enabled by SdhcPlatformDxe) ==="
 connect -r
 map -r
 
