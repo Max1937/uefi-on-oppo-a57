@@ -244,6 +244,66 @@ s, n = re.subn(r'^[ \t]*ASSERT_EFI_ERROR\("Hanging here.*\n',
 if n != 1:
     print('failed to remove ASSERT')
     sys.exit(1)
+
+# fixed-address diagnostics for the new SD stack (readable from lk2nd fastboot)
+# 0xBFFD0100 = stage, +04 = InitSlot result, +08/+0C = GPIO96 ctl/io,
+# +10 = SDC2 drive/pull, +14 = max_clk, +18 = hs200, +1C = slot,
+# +20 = sdhc_base, +24 = pwr_irq, +28 = block size, +2C = card capacity
+old_block = '\t// [a57] microSD VDD enable (vdd-gpio-en = TLMM GPIO96)\n\tgGpioTlmm->DirectionOutput (96, 1);\n\tgBS->Stall (20000);\n\tset_sdc_power_ctrl(2);\n'
+new_block = (
+    '\twritel (0x4D4D4301, 0xBFFD0100);\n'
+    '\twritel (0, 0xBFFD0104);\n'
+    '\twritel (0, 0xBFFD0108);\n'
+    '\twritel (0, 0xBFFD010C);\n'
+    '\twritel (0, 0xBFFD0110);\n'
+    '\twritel (0, 0xBFFD0114);\n'
+    '\twritel (0, 0xBFFD0118);\n'
+    '\twritel (0, 0xBFFD011C);\n'
+    '\twritel (0, 0xBFFD0120);\n'
+    '\twritel (0, 0xBFFD0124);\n'
+    '\twritel (0, 0xBFFD0128);\n'
+    '\twritel (0, 0xBFFD012C);\n'
+    '\t// [a57] microSD VDD enable (vdd-gpio-en = TLMM GPIO96)\n'
+    '\tgGpioTlmm->DirectionOutput (96, 1);\n'
+    '\tgBS->Stall (20000);\n'
+    '\twritel (0x4D4D4302, 0xBFFD0100);\n'
+    '\twritel (readl (0x01060000), 0xBFFD0108);\n'
+    '\twritel (readl (0x01060004), 0xBFFD010C);\n'
+    '\tset_sdc_power_ctrl(2);\n'
+    '\twritel (0x4D4D4303, 0xBFFD0100);\n'
+    '\twritel (readl (SDC2_HDRV_PULL_CTL), 0xBFFD0110);\n'
+)
+if old_block not in s:
+    print('MISSING GPIO96 block for diagnostics')
+    sys.exit(1)
+s = s.replace(old_block, new_block)
+
+old_cfg = 'config.hs400_support = 0;\n'
+if old_cfg not in s:
+    print('MISSING hs400 config line')
+    sys.exit(1)
+s = s.replace(old_cfg, old_cfg +
+              '\twritel ((UINT32)config.max_clk_rate, 0xBFFD0114);\n'
+              '\twritel ((UINT32)config.hs200_support, 0xBFFD0118);\n'
+              '\twritel ((UINT32)config.slot, 0xBFFD011C);\n'
+              '\twritel ((UINT32)config.sdhc_base, 0xBFFD0120);\n'
+              '\twritel ((UINT32)config.pwr_irq, 0xBFFD0124);\n')
+
+s, n = re.subn(r'if \(InitSlot\(&config\) == NULL\) \{.*?\n[ \t]*\}\n',
+               '\tstruct mmc_device *dev = InitSlot (&config);\n'
+               '\twritel (0x4D4D4304, 0xBFFD0100);\n'
+               '\twritel (dev != NULL ? 1 : 0, 0xBFFD0104);\n'
+               '\tif (dev != NULL) {\n'
+               '\t\twritel ((UINT32)dev->card.block_size, 0xBFFD0128);\n'
+               '\t\twritel ((UINT32)dev->card.capacity, 0xBFFD012C);\n'
+               '\t} else {\n'
+               '\t\twritel (0x4D4D43E4, 0xBFFD0100);\n'
+               '\t}\n',
+               s, count=1, flags=re.S)
+if n != 1:
+    print('failed to replace InitSlot block with diagnostics')
+    sys.exit(1)
+
 with open(p, 'w') as f:
     f.write(s)
 
