@@ -103,7 +103,7 @@ STATIC
 VOID
 I2cDelay (VOID)
 {
-  gBS->Stall (5);   // ~100 kHz half-period
+  gBS->Stall (20);   // ~25 kHz, slow and robust for long bit-banged lines
 }
 
 STATIC
@@ -327,6 +327,45 @@ Gt1xReadReg (
 fail:
   I2cStop();
   return FALSE;
+}
+
+// Scan all 7-bit I2C addresses for a real ACK. Store a bitmap in the
+// diagnostic word: bit n set means address n ACKed the address byte.
+// Also read back 0x8140 at each ACKing address to find a Goodix with valid data.
+STATIC
+VOID
+Gt1xI2cScan (VOID)
+{
+  UINTN  Addr;
+  UINT8  Buf[12];
+  UINT32 AckMask = 0;
+  UINT32 GoodMask = 0;
+  UINT8  Sum;
+  UINTN  i;
+
+  for (Addr = 0x08; Addr < 0x78; Addr++) {
+    I2cStart();
+    if (I2cWriteByte ((UINT8)(Addr << 1))) {
+      AckMask |= (1U << (Addr & 0x1F));
+      // Try reading 12 bytes at 0x8140 from this address.
+      I2cWriteByte (0x81);
+      I2cWriteByte (0x40);
+      I2cStart();
+      if (I2cWriteByte ((UINT8)((Addr << 1) | 1))) {
+        for (i = 0; i < 12; i++) Buf[i] = I2cReadByte (i < 11);
+        Sum = 0;
+        for (i = 0; i < 12; i++) Sum = (UINT8)(Sum + Buf[i]);
+        if (Sum == 0 && (Buf[0] != 0 || Buf[1] != 0 || Buf[2] != 0)) {
+          GoodMask |= (1U << (Addr & 0x1F));
+          MmioWrite32 (0xBFFC0050, ((UINT32)Buf[0] << 24) | ((UINT32)Buf[1] << 16) |
+                                    ((UINT32)Buf[2] << 8)  | (UINT32)Buf[3]);
+        }
+      }
+    }
+    I2cStop();
+  }
+  MmioWrite32 (0xBFFC0048, AckMask);
+  MmioWrite32 (0xBFFC004C, GoodMask);
 }
 
 // ---- GT1x version and firmware request handling --------------------------------
@@ -613,6 +652,10 @@ Gt1xInit (
   } else {
     MmioWrite32 (0xBFFC0038, 0xDEAD0000);
   }
+
+  // Diagnostic: scan the bus AFTER init to confirm which address ACKs.
+  Gt1xI2cScan ();
+
   TouchStatus (0x54530005);  // init complete
   return TRUE;
 }
