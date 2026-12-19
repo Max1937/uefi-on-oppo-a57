@@ -29,6 +29,9 @@ INF MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
 // eMMC bring-up diagnostic application
 INF Platform/OPPO/msm8937/MmcProbe/MmcProbe.inf
 
+// fast storage diagnostic application
+INF Platform/OPPO/msm8937/A57SdDiag/A57SdDiag.inf
+
 //
 // Auto-run storage probe at shell start, so the result is visible without
 // any keyboard (we only have a two GPIO buttons so far).
