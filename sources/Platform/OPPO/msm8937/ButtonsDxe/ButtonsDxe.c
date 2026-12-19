@@ -107,8 +107,7 @@ A57SpmiInit (
 
   if (mA57SpmiVersion < A57_SPMI_VER_V2) {
     /* V1 arbiter does not use the channel lookup table; not supported here. */
-    DEBUG ((DEBUG_ERROR, "[a57] SPMI: unexpected HW version 0x%08x, power key off
-", mA57SpmiVersion));
+    DEBUG ((DEBUG_ERROR, "[a57] SPMI: unexpected HW version 0x%08x, power key off\n", mA57SpmiVersion));
     return FALSE;
   }
 
