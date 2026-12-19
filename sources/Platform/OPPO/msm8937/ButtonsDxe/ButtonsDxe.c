@@ -12,13 +12,13 @@
       -> Volume Up on TLMM GPIO 127, active low, pull-up.
     - Power key is on PMIC PON (SPMI) - not supported here.
     - The DTS gpio_keys node defines vol_up on GPIO 127 and vol_down on GPIO 128,
-      so we watch both; short press = Down, long press = Enter.
+      so we watch both; short press = Up/Down, long press = Enter.
 
   TLMM layout (platform/msm8937/include/platform/iomap.h in lk2nd):
     GPIO_CONFIG_ADDR(n)  = 0x1000000 + n * 0x1000
     GPIO_IN_OUT_ADDR(n)  = 0x1000000 + 0x4 + n * 0x1000   bit0 = input level
 
-  Gesture: short press -> Down arrow, long press (>=800 ms) -> Enter.
+  Gesture: short press on 127 -> Up, on 128 -> Down; long press (>=800 ms) -> Enter.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -48,6 +48,8 @@
 #define KEY_QUEUE_SIZE        16U
 
 STATIC CONST UINTN mKeyPins[] = { 127, 128 };
+/* [a57] 127 = Volume Up, 128 = Volume Down (per lk2nd gpio-keys DTS) */
+STATIC CONST UINT16 mKeyShortScan[] = { SCAN_UP, SCAN_DOWN };
 #define KEY_PIN_COUNT (sizeof (mKeyPins) / sizeof (mKeyPins[0]))
 
 STATIC EFI_SIMPLE_TEXT_INPUT_PROTOCOL  mSimpleTextIn;
@@ -136,9 +138,10 @@ SampleKeys (
         Key.UnicodeChar = CHAR_CARRIAGE_RETURN;
         DEBUG ((DEBUG_ERROR, "[a57] key%u: long (%lu us) -> ENTER\n", mKeyPins[Index], Us));
       } else {
-        Key.ScanCode    = SCAN_DOWN;
+        Key.ScanCode    = mKeyShortScan[Index];
         Key.UnicodeChar = 0;
-        DEBUG ((DEBUG_ERROR, "[a57] key%u: short (%lu us) -> DOWN\n", mKeyPins[Index], Us));
+        DEBUG ((DEBUG_ERROR, "[a57] key%u: short (%lu us) -> %a\n", mKeyPins[Index], Us,
+                (mKeyShortScan[Index] == SCAN_UP) ? "UP" : "DOWN"));
       }
 
       QueuePush (&Key);
