@@ -10,6 +10,9 @@ INF Platform/OPPO/msm8937/ButtonsDxe/ButtonsDxe.inf
 // ACPI tables for Windows on ARM
 INF Platform/OPPO/msm8937/AcpiDxe/A57AcpiDxe.inf
 
+// Goodix GT1x touchscreen -> AbsolutePointer for SimpleInit
+INF Platform/OPPO/msm8937/GoodixTouchDxe/GoodixTouchDxe.inf
+
 //
 // eMMC over SDCC1.
 //   SdhcPlatformDxe          registers 0x07824900 as a non-discoverable device
