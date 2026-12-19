@@ -265,7 +265,9 @@ SdhcPlatformDxeEntryPoint (
     UINT32 GpioIo  = GpioCtl + 4;
     ScratchWrite (25, MmioRead32 (GpioCtl));
     ScratchWrite (26, MmioRead32 (GpioIo));
-    MmioWrite32 (GpioCtl, 0x0);   // GPIO function, no pull, output enabled (OE bit9=0)
+    // OE bit9 = 1 means OUTPUT (confirmed by lk2nd tlmm.c TLMM_CFG_OE=BIT(9)).
+    // The old ctl=0x0 made this an INPUT, so the card never got power.
+    MmioWrite32 (GpioCtl, 0x200); // GPIO function, no pull, OUTPUT enable
     MmioWrite32 (GpioIo, 0x2);    // OUT bit1 = 1 -> drive high -> SD VDD on
     gBS->Stall (20000);           // 20 ms, like the kernel's first_pwr_on delay
     ScratchWrite (27, MmioRead32 (GpioCtl));
