@@ -46,13 +46,13 @@ _ModuleEntryPoint:
   A57_EARLY_LOG 20
   mov x10, FixedPcdGet64 (PcdDeviceTreeStore)
   /*
-   * [a57] OPPO A57 hands off from AArch32 lk2nd using the ARM32 boot
-   * protocol: r0=0, r1=0, r2=DTB physical address (0x23400000 measured).
-   * Stock code saved x0, which is zero, so DXE later dereferenced a
-   * garbage/zero DTB pointer and took a translation fault at FAR=0x23400000.
-   * Save x2 instead.
+   * [a57] lk2nd boots AArch64 images through scm_elexec_call(kernel, tags):
+   * param.el1_x0 = dtb_offset and the secure monitor enters the image with
+   * x0 = DTB pointer (see platform/msm_shared/scm.c). The earlier code saved
+   * x2, which has no defined handoff value, so PcdDeviceTreeStore contained
+   * garbage (all-F) and KernelFdtDxe faulted. Save x0 as upstream does.
    */
-  str x2, [x10] // oh my fdt (x2 = DTB on AArch32 handoff)
+  str x0, [x10] // x0 = DTB pointer on AArch64 handoff
 
   mov x0, #0
   mov x1, #0
