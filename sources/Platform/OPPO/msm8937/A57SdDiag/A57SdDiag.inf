@@ -1,0 +1,31 @@
+## @file
+#  Fast storage diagnostic application for OPPO A57.
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = A57SdDiag
+  FILE_GUID                      = A57D1A60-5D01-4D1A-9F00-A570D1A60001
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UefiMain
+
+[Sources]
+  A57SdDiag.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  PrintLib
+  IoLib
+  BaseLib
+  DebugLib
+
+[Protocols]
+  gEfiSdMmcPassThruProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
