@@ -48,6 +48,21 @@ else:
     print('PATTERN NOT FOUND - check the source')
 PYEOF
 
+echo "===== 2b. enable full DEBUG output in RELEASE (ramoops mirror) ====="
+python3 - <<'PYEOF'
+p = 'Silicon/Qualcomm/QcomPkg/QcomCommonDsc.inc'
+s = open(p).read()
+old = "  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000000"
+new = "  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x807B55FF"
+if old in s:
+    open(p, 'w').write(s.replace(old, new))
+    print('enabled full DEBUG print level in RELEASE')
+elif new in s:
+    print('DEBUG print level already enabled')
+else:
+    print('PATTERN NOT FOUND - check QcomCommonDsc.inc')
+PYEOF
+
 echo "===== 3. clean build ====="
 rm -rf Build/a57
 ./build.sh -d a57 -t GCC5 -r RELEASE -b 2>&1 | tee "$HOME/a57-build-inner.log"
