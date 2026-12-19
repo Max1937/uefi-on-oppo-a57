@@ -9,6 +9,9 @@ export USE_IASL=true
 
 SRC="$HOME/uefi-on-oppo-a57/sources"
 
+# [a57] never let a failed build leave a stale image for upload
+rm -f boot-a57.img uefi-a57* workspace/uefi-a57*
+
 # [a57] incremental helper: only touch files whose content actually changed,
 # so cached edk2-msm object files are reused instead of rebuilt every run.
 sync_src() {
@@ -55,9 +58,15 @@ if ! command -v iasl >/dev/null 2>&1; then
   exit 1
 fi
 ASLDIR=Platform/OPPO/msm8937/AcpiDxe
-iasl -p "$ASLDIR/DSDT" "$ASLDIR/DSDT.asl" > "$HOME/iasl-a57.log" 2>&1 || {
+( cd "$ASLDIR" && iasl DSDT.asl ) > "$HOME/iasl-a57.log" 2>&1 || {
   cat "$HOME/iasl-a57.log"; exit 1;
 }
+cat "$HOME/iasl-a57.log"
+if [ ! -f "$ASLDIR/DSDT.aml" ]; then
+  echo "ERROR: iasl did not produce $ASLDIR/DSDT.aml"
+  find . -name 'DSDT.aml'
+  exit 1
+fi
 python3 - <<'PYEOF'
 import os
 aml = open('Platform/OPPO/msm8937/AcpiDxe/DSDT.aml', 'rb').read()
