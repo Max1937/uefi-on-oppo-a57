@@ -69,6 +69,7 @@ jobs:
       - name: Install A57 sources and build firmware
         run: |
           set -e
+          set -o pipefail
           cp -r "$GITHUB_WORKSPACE/uefi-on-oppo-a57" "$HOME/uefi-on-oppo-a57"
           cd "$HOME/uefi-on-oppo-a57"
           bash scripts/build-a57-all.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
