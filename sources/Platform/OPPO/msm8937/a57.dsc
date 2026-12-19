@@ -44,7 +44,7 @@
   gA57MmcTokenSpaceGuid.PcdMmcHs200Caps|FALSE
 
 [BuildOptions.common]
-  GCC:*_*_AARCH64_CC_FLAGS = -DENABLE_SIMPLE_INIT -Wno-pointer-to-int-cast -Wno-int-conversion
+  GCC:*_*_AARCH64_CC_FLAGS = -DENABLE_SIMPLE_INIT -Wno-pointer-to-int-cast -Wno-int-conversion -Wno-unused-value
 
 [PcdsFixedAtBuild.common]
   # 5.0" 720x1280, framebuffer is lk2nd cont_splash at 0x90001000
