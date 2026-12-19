@@ -7,7 +7,7 @@ cd $HOME/edk2-msm || exit 1
 export PATH=$PATH:/usr/sbin
 export USE_IASL=true
 
-SRC="$HOME/uefi-on-xiaomi-mido/sources"
+SRC="$HOME/uefi-on-oppo-a57/sources"
 
 echo "===== 1. install ALL sources (whole tree copy) ====="
 cp -r "$SRC"/* "$HOME/edk2-msm/"
