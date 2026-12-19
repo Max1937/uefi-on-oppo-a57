@@ -38,6 +38,7 @@
   MallocLib|MSM8909Pkg/Library/MallocLib/MallocLib.inf
   InterruptsLib|MSM8909Pkg/Library/InterruptsLib/InterruptsLib.inf
   MicroLibC|MSM8909Pkg/Library/MicroLibC/MicroLibC.inf
+  StrLib|MSM8909Pkg/Library/StrLib/StrLib.inf
 
 [PcdsFeatureFlag.common]
   gA57MmcTokenSpaceGuid.PcdMmcHs200Caps|FALSE
