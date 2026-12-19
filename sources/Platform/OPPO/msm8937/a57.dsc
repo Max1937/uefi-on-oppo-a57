@@ -23,8 +23,27 @@
 
 !include Platform/Qualcomm/msm8937/msm8937.dsc
 
+[Packages]
+  MSM8909Pkg/MSM8909Pkg.dec
+  MSM8909Pkg/Library/MicroLibC/MicroLibC.dec
+
+[LibraryClasses.common]
+  ClockLib|MSM8909Pkg/Drivers/ClockDxe/ClockImplLib.inf
+  GpioTlmmLib|MSM8909Pkg/Drivers/GpioTlmmDxe/GpioTlmmImplLib.inf
+  QcomPlatformClockInitLib|MSM8909Pkg/Library/QcomPlatformClockInitLib/QcomPlatformClockInitLib.inf
+  QcomPlatformMmcLib|MSM8909Pkg/Library/PlatformMmcLib/QcomPlatformMmcLib.inf
+  QcomPlatformMmcClockOverrideLib|MSM8909Pkg/Library/QcomPlatformMmcClockOverrideLib/QcomPlatformMmcClockOverrideLib.inf
+  QcomTargetMmcSdhciLib|MSM8909Pkg/Library/TargetMmcSdhciLib/QcomTargetMmcSdhciLib.inf
+  LcmLib|MSM8909Pkg/Library/LcmLib/LcmLib.inf
+  MallocLib|MSM8909Pkg/Library/MallocLib/MallocLib.inf
+  InterruptsLib|MSM8909Pkg/Library/InterruptsLib/InterruptsLib.inf
+  MicroLibC|MSM8909Pkg/Library/MicroLibC/MicroLibC.inf
+
+[PcdsFeatureFlag.common]
+  gA57MmcTokenSpaceGuid.PcdMmcHs200Caps|FALSE
+
 [BuildOptions.common]
-  GCC:*_*_AARCH64_CC_FLAGS = -DENABLE_SIMPLE_INIT
+  GCC:*_*_AARCH64_CC_FLAGS = -DENABLE_SIMPLE_INIT -Wno-pointer-to-int-cast -Wno-int-conversion
 
 [PcdsFixedAtBuild.common]
   # 5.0" 720x1280, framebuffer is lk2nd cont_splash at 0x90001000
@@ -44,26 +63,52 @@
   # Simple Init
   gSimpleInitTokenSpaceGuid.PcdGuiDefaultDPI|280
 
+
+  # ---- OPPO A57 microSD/MMC stack (MSM8909Pkg, MSM8937 clock/GPIO) ----
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmBaseAddress|0x1000000
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmSummaryIrq|240
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIoOffset|0x1004
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIoElementSize|0x10
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmCtlOffset|0x1000
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmCtlElementSize|0x10
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrCfgOffset|0x1008
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrCfgElementSize|0x10
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrStatusOffset|0x100C
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrStatusElementSize|0x10
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrTargetOffset|0x1008
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrTargetElementSize|0x10
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrEnableBit|0
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrStatusBit|0
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrAckHigh|FALSE
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrTargetBit|5
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrTargetKpssValue|4
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrRawStatusBit|4
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrPolarityBit|1
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrDetectionBit|2
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmIntrDetectionWidth|2
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmInBit|0
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmOutBit|1
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmOeBit|9
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmMuxBit|2
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmDrvBit|6
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmPullBit|0
+  gA57MmcTokenSpaceGuid.PcdGpioTlmmNumFunctions|12
+  gA57MmcTokenSpaceGuid.PcdSdccMciHcMode|0x78
+  gA57MmcTokenSpaceGuid.PcdSdccHcPwrctlStatusReg|0xDC
+  gA57MmcTokenSpaceGuid.PcdSdccHcPwrctlMaskReg|0xE0
+  gA57MmcTokenSpaceGuid.PcdSdccHcPwrctlClearReg|0xE4
+  gA57MmcTokenSpaceGuid.PcdSdccHcPwrctlCtlReg|0xE8
+  gA57MmcTokenSpaceGuid.PcdMmcSdhciDdrCfgVal|0x80040870
+  gA57MmcTokenSpaceGuid.PcdMmcSdc1HdrvPullCtlOffset|0x2044
+  gA57MmcTokenSpaceGuid.PcdMmcSdc2HdrvPullCtlOffset|0x2048
+  gA57MmcTokenSpaceGuid.PcdGicSpiStart|32
+
 [Components.common]
   # Volume-Up button -> SimpleTextIn (short press = Down, long press = Enter)
   Platform/OPPO/msm8937/ButtonsDxe/ButtonsDxe.inf
 
-  #
-  # eMMC: our platform driver registers SDCC1's SDHCI window as a
-  # non-discoverable PCI device; the generic EDK2 stack does the rest.
-  #
-  Platform/OPPO/msm8937/SdhcPlatformDxe/SdhcPlatformDxe.inf
-  MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
-  MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.inf
-  MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
-  # microSD card bus driver (SDHCI pass-thru -> BlockIo/FAT)
-  MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
-
-  # eMMC bring-up diagnostic application (invoked from startup.nsh)
-  Platform/OPPO/msm8937/MmcProbe/MmcProbe.inf
-
-  # fast storage diagnostic app (writes summary to 0xBFFD0100)
-  Platform/OPPO/msm8937/A57SdDiag/A57SdDiag.inf
+  # microSD (SDCC2) via Qualcomm LK MMCHS driver (BlockIo -> FAT)
+  MSM8909Pkg/Drivers/SdhciMMCHSDxe/SdhciMMCHS.inf
 
   # Minimal ACPI tables (DSDT/FADT/MADT/GTDT) for Windows on ARM
   Platform/OPPO/msm8937/AcpiDxe/A57AcpiDxe.inf
