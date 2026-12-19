@@ -18,6 +18,14 @@ jobs:
         with:
           path: uefi-on-oppo-a57
 
+      # [a57] keep the expensive edk2-msm checkout + BaseTools + object files
+      - name: Cache edk2-msm workspace
+        uses: actions/cache@v4
+        with:
+          path: ~/edk2-msm
+          key: edk2-msm-v1-${{ runner.os }}
+          restore-keys: edk2-msm-v1-
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -30,23 +38,33 @@ jobs:
       - name: Clone edk2-msm and submodules
         run: |
           set -e
-          cd "$HOME"
-          git clone --depth 1 https://github.com/edk2-porting/edk2-msm.git
-          cd edk2-msm
-          git submodule update --init --depth 1 \
-            Common/edk2 Common/edk2-platforms \
-            GPLDrivers/Library/SimpleInit Platform/EFI_Binaries
-          git -C Common/edk2 submodule update --init --depth 1 \
-            BaseTools/Source/C/BrotliCompress/brotli \
-            MdeModulePkg/Library/BrotliCustomDecompressLib/brotli \
-            CryptoPkg/Library/OpensslLib/openssl
-          git -C GPLDrivers/Library/SimpleInit submodule update --init --depth 1
+          if [ -d "$HOME/edk2-msm/Common/edk2/BaseTools" ] && \
+             [ -d "$HOME/edk2-msm/GPLDrivers/Library/SimpleInit/src/kernelfdt" ]; then
+            echo "edk2-msm restored from cache; skipping clone"
+          else
+            cd "$HOME"
+            rm -rf edk2-msm
+            git clone --depth 1 https://github.com/edk2-porting/edk2-msm.git
+            cd edk2-msm
+            git submodule update --init --depth 1 \
+              Common/edk2 Common/edk2-platforms \
+              GPLDrivers/Library/SimpleInit Platform/EFI_Binaries
+            git -C Common/edk2 submodule update --init --depth 1 \
+              BaseTools/Source/C/BrotliCompress/brotli \
+              MdeModulePkg/Library/BrotliCustomDecompressLib/brotli \
+              CryptoPkg/Library/OpensslLib/openssl
+            git -C GPLDrivers/Library/SimpleInit submodule update --init --depth 1
+          fi
           echo "BUILD_ROOT=$HOME/edk2-msm" >> "$GITHUB_ENV"
 
       - name: Build BaseTools
         run: |
           set -e
-          make -C "$BUILD_ROOT/Common/edk2/BaseTools" -j"$(nproc)"
+          if [ -x "$BUILD_ROOT/Common/edk2/BaseTools/Source/C/bin/GenFw" ]; then
+            echo "BaseTools already built (cache); skipping make"
+          else
+            make -C "$BUILD_ROOT/Common/edk2/BaseTools" -j"$(nproc)"
+          fi
 
       - name: Install A57 sources and build firmware
         run: |
