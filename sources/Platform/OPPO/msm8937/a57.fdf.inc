@@ -21,6 +21,7 @@ INF Platform/OPPO/msm8937/SdhcPlatformDxe/SdhcPlatformDxe.inf
 INF MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
 INF MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.inf
 INF MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
+INF MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
 
 // eMMC bring-up diagnostic application
 INF Platform/OPPO/msm8937/MmcProbe/MmcProbe.inf
