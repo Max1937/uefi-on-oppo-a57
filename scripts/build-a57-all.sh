@@ -442,38 +442,23 @@ with open(p, 'w') as f:
 p = f'{pkg}/Drivers/SdhciMMCHSDxe/MMCHS.c'
 with open(p) as f:
     s = f.read()
-old = '''  while (data_len > read_size) {
-    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), (read_size / block_size));
-    if (ret)
-    {
-      DEBUG((EFI_D_ERROR, "Failed Reading block @ %x\n",(UINTN) (data_addr / block_size)));
-      return ret;
-    }
-    sptr += read_size;
-    data_addr += read_size;
-    data_len -= read_size;
-  }
-
-  if (data_len)
-    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), (data_len / block_size));
-'''
-new = '''  // [a57] read one block at a time (CMD17) to avoid Auto CMD12 timeouts
-  while (data_len >= block_size) {
-    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), 1);
-    if (ret)
-    {
-      DEBUG((EFI_D_ERROR, "Failed Reading block @ %x\n",(UINTN) (data_addr / block_size)));
-      return ret;
-    }
-    sptr += block_size;
-    data_addr += block_size;
-    data_len -= block_size;
-  }
-'''
-if old not in s:
-    print('MISSING mmc_read loop block')
+import re as _re
+pat = _re.compile(r'  while \(data_len > read_size\) \{.*?if \(data_len\)\s*ret = mmc_sdhci_read\([^\n]*\n', _re.S)
+repl = ('  // [a57] read one block at a time (CMD17) to avoid Auto CMD12 timeouts\n'
+        '  while (data_len >= block_size) {\n'
+        '    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), 1);\n'
+        '    if (ret) {\n'
+        '      DEBUG((EFI_D_ERROR, "Failed Reading block @ %x\\n",(UINTN)(data_addr / block_size)));\n'
+        '      return ret;\n'
+        '    }\n'
+        '    sptr += block_size;\n'
+        '    data_addr += block_size;\n'
+        '    data_len -= block_size;\n'
+        '  }\n')
+s, n = pat.subn(repl, s, count=1)
+if n != 1:
+    print('MISSING mmc_read loop block (regex)')
     sys.exit(1)
-s = s.replace(old, new)
 with open(p, 'w') as f:
     f.write(s)
 
