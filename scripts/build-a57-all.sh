@@ -448,7 +448,6 @@ repl = ('  // [a57] read one block at a time (CMD17) to avoid Auto CMD12 timeout
         '  while (data_len >= block_size) {\n'
         '    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), 1);\n'
         '    if (ret) {\n'
-        '      DEBUG((EFI_D_ERROR, "Failed Reading block @ %x\\n",(UINTN)(data_addr / block_size)));\n'
         '      return ret;\n'
         '    }\n'
         '    sptr += block_size;\n'
