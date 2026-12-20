@@ -364,7 +364,7 @@ if n != 1:
 if 'config.max_clk_rate  = MMC_CLK_177MHZ;' not in s:
     print('MISSING max_clk_rate')
     sys.exit(1)
-s = s.replace('config.max_clk_rate  = MMC_CLK_177MHZ;', 'config.max_clk_rate  = MMC_CLK_50MHZ;')
+s = s.replace('config.max_clk_rate  = MMC_CLK_177MHZ;', 'config.max_clk_rate  = 50000000;')
 if 'config.hs200_support = 1;' not in s:
     print('MISSING hs200_support')
     sys.exit(1)
@@ -406,6 +406,19 @@ if n != 1:
 
 with open(p, 'w') as f:
     f.write(s)
+
+# 6g. QcomPlatformMmcLib: clock set failures must not ASSERT(0) (would hang
+#     the whole firmware if a requested rate is not in the SoC clock table).
+p = f'{pkg}/Library/PlatformMmcLib/QcomPlatformMmcLib.c'
+with open(p) as f:
+    s = f.read()
+n = s.count('ASSERT(0);')
+if n != 2:
+    print('WARNING: expected 2 ASSERT(0) in QcomPlatformMmcLib, found', n)
+s = s.replace('ASSERT(0);', '// [a57] clock failure is non-fatal')
+with open(p, 'w') as f:
+    f.write(s)
+
 
 # 7. mark the microSD BlockIo as removable
 p = f'{pkg}/Drivers/SdhciMMCHSDxe/MMCHS.c'
