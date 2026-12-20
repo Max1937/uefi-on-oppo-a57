@@ -163,11 +163,21 @@ PE 文件已放到 FAT32 microSD 卡根目录：
 ```
 
 当前的阻塞点：microSD 卡已被 UEFI 识别为 BlockIo 并挂载 `FS2:`，但读数据块时
-`SdhciMMCHSDxe` 报 `Auto CMD12 error` / `Command timeout`（根因是 MSM 平台 SDCC 控制器
-的 DMA/cache 一致性问题，需要进一步用 SDMA/PIO 或手工 cache 维护解决）。此问题在
-mido（MSM8953）的 edk2-msm 移植中也未解决；msm8916/8917 版本的 ADMA 页对齐修复在 A57 上
-未能奏效。解决数据读取后，SimpleInit 应能扫描到 `bootmgfw.efi` 并生成 Windows Boot Manager
-启动项。
+`SdhciMMCHSDxe` 报 `Command timeout` / `MMC card is not in TRAN state`。
+
+**已排除的方向**（都得到同样的超时错误，说明不是这些原因）：
+
+| 尝试 | 结果 |
+|---|---|
+| 48 MHz → 50 MHz 时钟修复 | 卡识别通了，数据仍失败 |
+| 单块 CMD17（避开 CMD18/Auto CMD12） | 无效 |
+| msm8916 版 ADMA 描述符页对齐（`AllocateAlignedPages`） | 无效 |
+| 手工 cache 维护（读前/读后按 cache line 对齐 invalidate） | 无效 |
+
+错误是命令层/卡状态机问题（`card is not in TRAN state`），不是数据内容损坏，因此 cache/描述符
+方向已排除。尚未尝试的方向：降到 400 kHz 读数据、1-bit 总线、SDMA/PIO 模式、换卡测试。
+此问题在 mido（MSM8953）的 edk2-msm 移植中也未解决。解决数据读取后，SimpleInit 应能扫描到
+`bootmgfw.efi` 并生成 Windows Boot Manager 启动项。
 
 ---
 
