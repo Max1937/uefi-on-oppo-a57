@@ -205,10 +205,24 @@ if 'gHardwareInterruptProtocolGuid' not in s.split('[Depex]')[-1]:
 with open(p, 'w') as f:
     f.write(s)
 
-# 6. target MMC library: SD slot 2, GPIO96 power, 50 MHz, no HS200
+# 6. target MMC library: SD slot 2, direct-MMIO GPIO96 power, 50 MHz, no HS200
 p = f'{pkg}/Library/TargetMmcSdhciLib/QcomTargetMmcSdhciLib.c'
 with open(p) as f:
     s = f.read()
+
+# 6a. Keep the local TLMM helpers but rename them so they do not clash with
+#     GpioTlmmImplLib's global tlmm_set_pull_ctrl symbol.  gGpioTlmm is NULL in
+#     our RELEASE build, so route all pin config through these local helpers.
+s = s.replace('tlmm_set_pull_ctrl', 'a57_tlmm_set_pull_ctrl')
+s = s.replace('static void tlmm_set_pins', 'static void a57_tlmm_set_pins')
+s = s.replace('tlmm_set_pins(', 'a57_tlmm_set_pins(')
+s = s.replace('gGpioTlmm->a57_tlmm_set_pull_ctrl', 'a57_tlmm_set_pull_ctrl')
+s = s.replace('gGpioTlmm->tlmm_set_hdrive_ctrl', 'a57_tlmm_set_pull_ctrl')
+if 'gGpioTlmm' in s:
+    print('ERROR: gGpioTlmm still referenced')
+    sys.exit(1)
+
+# 6b. SDC1 offsets -> SDC2 offsets
 for a, b in [('SDC1_CLK_HDRV_CTL_OFF', 'SDC2_CLK_HDRV_CTL_OFF'),
              ('SDC1_CMD_HDRV_CTL_OFF', 'SDC2_CMD_HDRV_CTL_OFF'),
              ('SDC1_DATA_HDRV_CTL_OFF', 'SDC2_DATA_HDRV_CTL_OFF'),
@@ -216,20 +230,30 @@ for a, b in [('SDC1_CLK_HDRV_CTL_OFF', 'SDC2_CLK_HDRV_CTL_OFF'),
              ('SDC1_CMD_PULL_CTL_OFF', 'SDC2_CMD_PULL_CTL_OFF'),
              ('SDC1_DATA_PULL_CTL_OFF', 'SDC2_DATA_PULL_CTL_OFF')]:
     s = s.replace(a, b)
-# remove local tlmm helper functions (GpioTlmmImplLib already provides these symbols)
-s, n = re.subn(r'static void tlmm_set_pins\b.*?\n\}\n\nvoid tlmm_set_pull_ctrl\b.*?\n\}\n', '', s, count=1, flags=re.S)
+
+# 6c. GPIO96 power via direct MMIO + fixed-address diagnostics at 0xBFFD0100.
+s, n = re.subn(r'^[ \t]*set_sdc_power_ctrl\(2\);[ \t]*$',
+    '\twritel (0x4D4D4301, 0xBFFD0100);\n'
+    '\twritel (0, 0xBFFD0104);\n'
+    '\twritel (0, 0xBFFD0108);\n'
+    '\twritel (0, 0xBFFD010C);\n'
+    '\twritel (0, 0xBFFD0110);\n'
+    '\t// [a57] GPIO96 = microSD VDD enable: output high, direct MMIO\n'
+    '\twritel (0x200, 0x01060000);\n'
+    '\twritel (0x2, 0x01060004);\n'
+    '\tgBS->Stall (20000);\n'
+    '\twritel (0x4D4D4302, 0xBFFD0100);\n'
+    '\twritel (readl (0x01060000), 0xBFFD0108);\n'
+    '\twritel (readl (0x01060004), 0xBFFD010C);\n'
+    '\tset_sdc_power_ctrl(2);\n'
+    '\twritel (0x4D4D4303, 0xBFFD0100);\n'
+    '\twritel (readl (SDC2_HDRV_PULL_CTL), 0xBFFD0110);\n',
+    s, count=1, flags=re.M)
 if n != 1:
-    print('failed to remove local TLMM helpers')
+    print('MISSING set_sdc_power_ctrl(2) for GPIO96 patch')
     sys.exit(1)
-s, n = re.subn(r'(^[ \t]*)set_sdc_power_ctrl\(2\);[ \t]*$',
-               r'\1// [a57] microSD VDD enable (vdd-gpio-en = TLMM GPIO96)\n'
-               r'\1gGpioTlmm->DirectionOutput (96, 1);\n'
-               r'\1gBS->Stall (20000);\n'
-               r'\1set_sdc_power_ctrl(2);',
-               s, count=1, flags=re.M)
-if n != 1:
-    print('failed to insert GPIO96 enable')
-    sys.exit(1)
+
+# 6d. 50 MHz, no HS200 + remaining diagnostics
 if 'config.max_clk_rate  = MMC_CLK_177MHZ;' not in s:
     print('MISSING max_clk_rate')
     sys.exit(1)
@@ -238,6 +262,18 @@ if 'config.hs200_support = 1;' not in s:
     print('MISSING hs200_support')
     sys.exit(1)
 s = s.replace('config.hs200_support = 1;', 'config.hs200_support = 0;')
+if 'config.hs400_support = 0;\n' not in s:
+    print('MISSING hs400_support')
+    sys.exit(1)
+s = s.replace('config.hs400_support = 0;\n',
+              'config.hs400_support = 0;\n'
+              '\twritel ((UINT32)config.max_clk_rate, 0xBFFD0114);\n'
+              '\twritel ((UINT32)config.hs200_support, 0xBFFD0118);\n'
+              '\twritel ((UINT32)config.slot, 0xBFFD011C);\n'
+              '\twritel ((UINT32)config.sdhc_base, 0xBFFD0120);\n'
+              '\twritel ((UINT32)config.pwr_irq, 0xBFFD0124);\n')
+
+# 6e. remove ASSERT so an absent card does not hang
 s, n = re.subn(r'^[ \t]*ASSERT_EFI_ERROR\("Hanging here.*\n',
                '\t\t// [a57] do not assert if the card is absent\n',
                s, flags=re.M)
@@ -245,50 +281,7 @@ if n != 1:
     print('failed to remove ASSERT')
     sys.exit(1)
 
-# fixed-address diagnostics for the new SD stack (readable from lk2nd fastboot)
-# 0xBFFD0100 = stage, +04 = InitSlot result, +08/+0C = GPIO96 ctl/io,
-# +10 = SDC2 drive/pull, +14 = max_clk, +18 = hs200, +1C = slot,
-# +20 = sdhc_base, +24 = pwr_irq, +28 = block size, +2C = card capacity
-old_block = '\t// [a57] microSD VDD enable (vdd-gpio-en = TLMM GPIO96)\n\tgGpioTlmm->DirectionOutput (96, 1);\n\tgBS->Stall (20000);\n\tset_sdc_power_ctrl(2);\n'
-new_block = (
-    '\twritel (0x4D4D4301, 0xBFFD0100);\n'
-    '\twritel (0, 0xBFFD0104);\n'
-    '\twritel (0, 0xBFFD0108);\n'
-    '\twritel (0, 0xBFFD010C);\n'
-    '\twritel (0, 0xBFFD0110);\n'
-    '\twritel (0, 0xBFFD0114);\n'
-    '\twritel (0, 0xBFFD0118);\n'
-    '\twritel (0, 0xBFFD011C);\n'
-    '\twritel (0, 0xBFFD0120);\n'
-    '\twritel (0, 0xBFFD0124);\n'
-    '\twritel (0, 0xBFFD0128);\n'
-    '\twritel (0, 0xBFFD012C);\n'
-    '\t// [a57] microSD VDD enable (vdd-gpio-en = TLMM GPIO96)\n'
-    '\tgGpioTlmm->DirectionOutput (96, 1);\n'
-    '\tgBS->Stall (20000);\n'
-    '\twritel (0x4D4D4302, 0xBFFD0100);\n'
-    '\twritel (readl (0x01060000), 0xBFFD0108);\n'
-    '\twritel (readl (0x01060004), 0xBFFD010C);\n'
-    '\tset_sdc_power_ctrl(2);\n'
-    '\twritel (0x4D4D4303, 0xBFFD0100);\n'
-    '\twritel (readl (SDC2_HDRV_PULL_CTL), 0xBFFD0110);\n'
-)
-if old_block not in s:
-    print('MISSING GPIO96 block for diagnostics')
-    sys.exit(1)
-s = s.replace(old_block, new_block)
-
-old_cfg = 'config.hs400_support = 0;\n'
-if old_cfg not in s:
-    print('MISSING hs400 config line')
-    sys.exit(1)
-s = s.replace(old_cfg, old_cfg +
-              '\twritel ((UINT32)config.max_clk_rate, 0xBFFD0114);\n'
-              '\twritel ((UINT32)config.hs200_support, 0xBFFD0118);\n'
-              '\twritel ((UINT32)config.slot, 0xBFFD011C);\n'
-              '\twritel ((UINT32)config.sdhc_base, 0xBFFD0120);\n'
-              '\twritel ((UINT32)config.pwr_irq, 0xBFFD0124);\n')
-
+# 6f. InitSlot result + card geometry diagnostics
 s, n = re.subn(r'if \(InitSlot\(&config\) == NULL\) \{.*?\n[ \t]*\}\n',
                '\tstruct mmc_device *dev = InitSlot (&config);\n'
                '\twritel (0x4D4D4304, 0xBFFD0100);\n'
