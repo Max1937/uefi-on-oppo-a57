@@ -1,0 +1,23 @@
+## @file
+#  ResetSystemLib for OPPO A57 using the APCS watchdog.
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = A57ResetSystemLib
+  FILE_GUID                      = 3C1F2A70-9B44-4E0D-8A17-A57F10000001
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = ResetSystemLib
+
+[Sources]
+  A57ResetSystemLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  IoLib
+  ArmLib
