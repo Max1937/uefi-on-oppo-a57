@@ -239,11 +239,11 @@ with open(p, 'w') as f:
 # 5c. sdhci.c: use the msm8916 version which fixes ADMA descriptor tables
 #     to use AllocateAlignedPages/FreePages (proper cache-line alignment for
 #     non-coherent MSM SDCC), then bound the clock-stability wait.
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/Daniel224455/edk2-msm8916/main/Msm8916Pkg/Drivers/SdhciMMCHSDxe/sdhci.c" \
-  -o "${pkg}/Drivers/SdhciMMCHSDxe/sdhci.c"
-python3 - <<'PYEOF2'
-import re, sys
-p = 'MSM8909Pkg/Drivers/SdhciMMCHSDxe/sdhci.c'
+import re as _re, urllib.request as _urllib
+_url = 'https://raw.githubusercontent.com/Daniel224455/edk2-msm8916/main/Msm8916Pkg/Drivers/SdhciMMCHSDxe/sdhci.c'
+_sdhci = _urllib.urlopen(_url, timeout=60).read().decode('utf-8')
+open(f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci.c', 'w').write(_sdhci)
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci.c'
 with open(p) as f:
     s = f.read()
 # bound the clock-stability wait (was unbounded -> hangs if clock never stable)
@@ -268,7 +268,6 @@ if n != 1:
 with open(p, 'w') as f:
     f.write(s)
 print('msm8916 sdhci.c installed + clock wait bounded')
-PYEOF2
 
 # 5d. sdhci_msm.c: trace sdhci_msm_init stages to find the exact hang point
 p = f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci_msm.c'
