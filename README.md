@@ -3,8 +3,9 @@
 > 本仓库是从 edk2-msm（mido / MSM8953 参考工程）独立导出的移植工程，目标设备为
 > **OPPO A57（16061，MSM8937 / MSM8940，骁龙 430/435，8× Cortex-A53，3 GiB RAM）**。
 >
-> 一句话状态：**UEFI 已能在真机上通过 `fastboot boot` 临时启动，显示、Boot Menu / Shell、
-> 音量键与电源键均可用；最小 ACPI 表已安装；正在打通 microSD 上的 ARM64 WinPE 引导。**
+> 一句话状态：**UEFI 已能在真机上通过 `fastboot boot` 临时启动；显示、触摸、Boot Menu /
+> Shell、音量键与电源键均可用；最小 ACPI 表已安装；microSD 已能被识别为 BlockIo + FAT
+> 分区；WinPE 引导仍卡在 SD 卡数据读取（DMA/cache 一致性）。**
 >
 > 仓库地址：<https://github.com/Max1937/uefi-on-oppo-a57>
 
@@ -21,20 +22,21 @@
 | Boot Menu / UEFI Shell | ✅ | Renegade + SimpleInit UI |
 | 音量上 / 下键 | ✅ | 短按移动，长按 ≥800 ms 当 Enter |
 | 电源键 | ✅ | PM8937 PON 经 SPMI 读取，短按 → Enter |
+| 触摸 | ✅ | Goodix GT1x，`GoodixTouchDxe` 位操作 I2C → `EFI_ABSOLUTE_POINTER_PROTOCOL`，SimpleInit 可点按 |
 | PrePi → DXE → BDS | ✅ | 静态内存图（无需解析 FDT）、GICv2、架构定时器 |
 | 最小 ACPI 表 | ✅ | DSDT(8×CPU) / FADT(PSCI) / MADT(GICv2) / GTDT，由 `A57AcpiDxe` 安装 |
-| SDCC1 (eMMC) / SDCC2 (microSD) 控制器 | ✅ | 时钟、HC 模式、软复位、`SdMmcPassThru` 均已打通 |
-| 异常自动复位 | ✅ | 未处理异常时 dump 寄存器后写 APCS WDT 自动重启，不再死等 |
+| microSD 控制器初始化 | ✅ | SDCC2 时钟树、HC 模式、软复位、卡识别全部完成 |
+| microSD BlockIo + FAT 分区 | ✅ | `SdhciMMCHSDxe` 产出 BlockIo，`FS2:` 挂载 SD 卡 FAT32 分区 |
+| 异常自动复位 | ✅ | 未处理异常时 dump 寄存器后写 APCS WDT 自动重启 |
 
-### 1.2 还在进行中
+### 1.2 未完成
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| eMMC 数据读写 | ⚠️ | 卡识别成功，CMD17 超时（mido 遗留问题，A57 上尚未验证） |
-| microSD 识别 | ⚠️ | `SdDxe` 已加入，但 SD 槽供电（PM8937 L11/L12 + GPIO96）尚未在 UEFI 中开启 |
-| Windows PE 引导 | ⚠️ | ARM64 Win10 PE 已放到 FAT32 SD 卡，尚未进入 PE |
+| microSD 数据读取 | ❌ | 卡能识别、分区能挂载，但读块时 `Auto CMD12 error` / `Command timeout`，DMA/cache 一致性问题 |
+| Windows PE 引导 | ❌ | 依赖上一项；镜像已备好，但 FAT 读文件失败 |
+| eMMC 数据读写 | ❌ | mido 遗留问题（CMD17 超时），A57 上未继续 |
 | USB host (XHCI) | ❌ | 无主机控制器驱动，OTG U 盘暂不可用 |
-| 触摸 | ❌ | Goodix GT1x 驱动尚未实现 |
 
 ---
 
@@ -53,6 +55,10 @@ GitHub Actions 提供手动触发的构建工作流 `.github/workflows/build-a57
 1. 打开 <https://github.com/Max1937/uefi-on-oppo-a57/actions/workflows/build-a57.yml>
 2. 点击 **Run workflow** → 选 `main` 分支
 3. 完成后下载 `a57-uefi-firmware` 产物，其中包含 `boot-a57.img` 与 `SHA256SUMS`
+
+构建脚本还会从 `WinExperements/edk2-sdm450` 拉取 `MSM8909Pkg` 的 Qualcomm LK MMCHS
+存储驱动栈（`SdhciMMCHSDxe`），打上 A57 的平台补丁（MSM8937 时钟表、GPIO96 供电、
+SDCC2 引脚配置、50 MHz 时钟），一起编译进固件。
 
 本地构建需要 `~/edk2-msm`（`edk2-porting/edk2-msm`）源码树：
 
@@ -76,7 +82,7 @@ bash scripts/build-a57-all.sh
 ```
 
 脚本会：同步 `sources/` 到 edk2-msm 树、用 `iasl` 把 `DSDT.asl` 编译成 `DsdtAml.c`、
-增量编译，产物为 `out/boot-a57.img`。
+拉取并打补丁 `MSM8909Pkg` 存储栈、增量编译，产物为 `out/boot-a57.img`。
 
 ### 2.3 启动（只临时启动）
 
@@ -104,6 +110,7 @@ lk2nd 的 fastboot 支持 `fastboot boot`， reboot 后手机回到原系统。
 | SDCC2 microSD | SDHCI `0x07864900`，core `0x07864000`，卡检测 GPIO67，供电使能 GPIO96 |
 | 显示 | cont_splash `0x90000000` + 20 MiB，720×1280，24bpp |
 | 按键 | 音量上 GPIO127、音量下 GPIO128；电源键 PM8937 PON (SPMI periph 0x08) |
+| 触摸 | Goodix GT1x @ I2C3 `0x078B7000`，从地址 0x5D，IRQ GPIO65，RST GPIO64，VDD GPIO93 |
 | SPMI v2 | core `0x0200F000`，chnls `0x02400000`，obs `0x02C00000`（映射 16 MiB） |
 | UEFI FD | `0x8EE00000`，大小 `0x700000` |
 | DTB 存放 | `0x9F200000` |
@@ -136,11 +143,12 @@ fastboot oem dtb                     # lk2nd 传入的 DTB
 12/13 MemoryPeim 失败/成功，14 PlatformPeim，15 DecompressFirstFv，16 `LoadDxeCoreFromFv`
 （正常终态，17 不再写），20–32 PrePi SEC asm，40–46 MemoryPeim，50–62 Pi.c。
 
-日志按唯一阶段号打点，避免靠猜定位问题。
+触摸诊断字位于 `0xBFFC0000`（初始化状态、GetState 调用数、命中数等），存储诊断字位于
+`0xBFFD0000`（GPIO96、卡容量、时钟、各初始化阶段）。日志按唯一阶段号打点，避免靠猜定位问题。
 
 ---
 
-## 5. WinPE 引导
+## 5. WinPE 引导（未完成）
 
 已验证镜像：`BYDJ-PE-v0.0.3.iso`，卷标 `CPRA_A64FRE_ZH-CN_DV5`，是 **ARM64 Windows 10 PE**
 （`EFI\BOOT\BOOTAA64.EFI` 的 PE 机器类型为 `0xAA64`）。x86/x64 的 PE 无法在此 ARM 设备上运行。
@@ -154,10 +162,12 @@ PE 文件已放到 FAT32 microSD 卡根目录：
 \sources\boot.wim
 ```
 
-在安卓下该卡挂载于 `/storage/A52A-1D0C`（`vfat`，FAT32）。当前进度：`SdDxe` 已编入固件，
-但 SD 槽的 PM8937 L11/L12 供电与 GPIO96 使能尚未在 UEFI 中初始化，因此 SimpleInit
-还没有列出 SD 卡上的 WinPE 启动项。下一步是在 `SdhcPlatformDxe` 中补上 SPMI LDO 与 GPIO96
-的初始化，再重新构建验证。
+当前的阻塞点：microSD 卡已被 UEFI 识别为 BlockIo 并挂载 `FS2:`，但读数据块时
+`SdhciMMCHSDxe` 报 `Auto CMD12 error` / `Command timeout`（根因是 MSM 平台 SDCC 控制器
+的 DMA/cache 一致性问题，需要进一步用 SDMA/PIO 或手工 cache 维护解决）。此问题在
+mido（MSM8953）的 edk2-msm 移植中也未解决；msm8916/8917 版本的 ADMA 页对齐修复在 A57 上
+未能奏效。解决数据读取后，SimpleInit 应能扫描到 `bootmgfw.efi` 并生成 Windows Boot Manager
+启动项。
 
 ---
 
@@ -165,12 +175,12 @@ PE 文件已放到 FAT32 microSD 卡根目录：
 
 ```
 sources/
-  Platform/OPPO/msm8937/       # A57 设备层：DSC/FDF、按键、SDHC、ACPI、诊断应用
+  Platform/OPPO/msm8937/       # A57 设备层：DSC/FDF、按键、SDHC、ACPI、触摸、诊断应用
   Platform/Qualcomm/msm8937/   # SoC 层：DSC/FDF、PrePi、Pi.c
   Silicon/Qualcomm/msm8937/    # 平台库：内存初始化、帧缓冲、日志
   Silicon/Qualcomm/QcomPkg/    # 从上游覆盖的修改版组件（Pi.c / SimpleFbDxe / 异常处理等）
   tools/BootShim/              # BootShim-a57.S
-scripts/build-a57-all.sh       # 构建脚本
+scripts/build-a57-all.sh       # 构建脚本（含 MSM8909Pkg 存储栈的拉取与打补丁）
 .github/workflows/build-a57.yml # 手动触发构建
 ```
 
