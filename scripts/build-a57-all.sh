@@ -236,55 +236,39 @@ s = s.replace(anchor, '#include <Library/QcomClockLib.h>\n#include <Library/Qcom
 with open(p, 'w') as f:
     f.write(s)
 
-# 5c. sdhci.c: bound the clock-stability wait (unbounded loop hangs the whole
-#     firmware if sdc2 clock never becomes stable) and add stage traces.
-p = f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci.c'
+# 5c. sdhci.c: use the msm8916 version which fixes ADMA descriptor tables
+#     to use AllocateAlignedPages/FreePages (proper cache-line alignment for
+#     non-coherent MSM SDCC), then bound the clock-stability wait.
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/Daniel224455/edk2-msm8916/main/Msm8916Pkg/Drivers/SdhciMMCHSDxe/sdhci.c" \
+  -o "${pkg}/Drivers/SdhciMMCHSDxe/sdhci.c"
+python3 - <<'PYEOF2'
+import re, sys
+p = 'MSM8909Pkg/Drivers/SdhciMMCHSDxe/sdhci.c'
 with open(p) as f:
     s = f.read()
-old = '\t/* Check for clock stable */\n\twhile (!(REG_READ16(host, SDHCI_CLK_CTRL_REG) & SDHCI_CLK_STABLE));\n'
-new = ('\t/* Check for clock stable (bounded) */\n'
-       '\t{\n'
-       '\t\tUINT32 a57_to = 100000;\n'
-       '\t\tMmioWrite32 (0xBFFD0140, 0x4D4D4401);\n'
-       '\t\twhile (!(REG_READ16(host, SDHCI_CLK_CTRL_REG) & SDHCI_CLK_STABLE)) {\n'
-       '\t\t\tif (--a57_to == 0) {\n'
-       '\t\t\t\tMmioWrite32 (0xBFFD0140, 0x4D4D44E1);\n'
-       '\t\t\t\treturn 1;\n'
-       '\t\t\t}\n'
-       '\t\t\tgBS->Stall (1);\n'
-       '\t\t}\n'
-       '\t\tMmioWrite32 (0xBFFD0140, 0x4D4D4402);\n'
-       '\t}\n')
-if old not in s:
-    print('MISSING clock-stable loop in sdhci.c')
+# bound the clock-stability wait (was unbounded -> hangs if clock never stable)
+pat = re.compile(r'([ \t]*)while \(!\(REG_READ16\(host, SDHCI_CLK_CTRL_REG\) & SDHCI_CLK_STABLE\)\)\s*\n\1\s*;\s*\n')
+repl = ('\\1// [a57] bounded clock-stable wait\\n'
+        '\\1{\\n'
+        '\\1  UINT32 a57_to = 100000;\\n'
+        '\\1  MmioWrite32 (0xBFFD0140, 0x4D4D4401);\\n'
+        '\\1  while (!(REG_READ16(host, SDHCI_CLK_CTRL_REG) & SDHCI_CLK_STABLE)) {\\n'
+        '\\1    if (--a57_to == 0) {\\n'
+        '\\1      MmioWrite32 (0xBFFD0140, 0x4D4D44E1);\\n'
+        '\\1      return;\\n'
+        '\\1    }\\n'
+        '\\1    gBS->Stall (1);\\n'
+        '\\1  }\\n'
+        '\\1  MmioWrite32 (0xBFFD0140, 0x4D4D4402);\\n'
+        '\\1}\\n')
+s, n = pat.subn(repl, s, count=1)
+if n != 1:
+    print('MISSING clock-stable loop in msm8916 sdhci.c')
     sys.exit(1)
-s = s.replace(old, new)
 with open(p, 'w') as f:
     f.write(s)
-
-# mmc_sdhci.c: stage traces inside mmc_host_init
-p = f'{pkg}/Drivers/SdhciMMCHSDxe/mmc_sdhci.c'
-with open(p) as f:
-    s = f.read()
-repls = [
-    ('\tLibQcomPlatformMmcClockInit(cfg->slot);',
-     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4410);\n\tLibQcomPlatformMmcClockInit(cfg->slot);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4411);'),
-    ('\tLibQcomPlatformMmcClockConfig(cfg->slot, cfg->max_clk_rate);',
-     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4412);\n\tLibQcomPlatformMmcClockConfig(cfg->slot, cfg->max_clk_rate);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4413);'),
-    ('\tsdhci_msm_init(host, data);',
-     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4414);\n\tsdhci_msm_init(host, data);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4415);'),
-    ('\tsdhci_init(host);',
-     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4416);\n\tsdhci_init(host);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4417);'),
-    ('\tmmc_ret = sdhci_clk_supply(host, SDHCI_CLK_400KHZ);',
-     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4418);\n\tmmc_ret = sdhci_clk_supply(host, SDHCI_CLK_400KHZ);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4419);'),
-]
-for old, new in repls:
-    if s.count(old) != 1:
-        print('MISSING mmc_host_init trace anchor:', old[:50])
-        sys.exit(1)
-    s = s.replace(old, new)
-with open(p, 'w') as f:
-    f.write(s)
+print('msm8916 sdhci.c installed + clock wait bounded')
+PYEOF2
 
 # 5d. sdhci_msm.c: trace sdhci_msm_init stages to find the exact hang point
 p = f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci_msm.c'
