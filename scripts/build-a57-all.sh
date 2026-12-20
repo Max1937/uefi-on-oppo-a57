@@ -286,6 +286,28 @@ for old, new in repls:
 with open(p, 'w') as f:
     f.write(s)
 
+# 5d. sdhci_msm.c: trace sdhci_msm_init stages to find the exact hang point
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci_msm.c'
+with open(p) as f:
+    s = f.read()
+repls = [
+    ('\tsdhci_reset(host, SDHCI_SOFT_RESET);',
+     '\tMmioWrite32 (0xBFFD0148, 0x4D4D4420);\n\tsdhci_reset(host, SDHCI_SOFT_RESET);\n\tMmioWrite32 (0xBFFD0148, 0x4D4D4421);'),
+    ('\tsdhci_clear_power_ctrl_irq(config);',
+     '\tMmioWrite32 (0xBFFD0148, 0x4D4D4422);\n\tsdhci_clear_power_ctrl_irq(config);\n\tMmioWrite32 (0xBFFD0148, 0x4D4D4423);'),
+    ('\tregister_int_handler(config->pwr_irq, (int_handler)sdhci_int_handler, (void *)config);',
+     '\tMmioWrite32 (0xBFFD0148, 0x4D4D4424);\n\tregister_int_handler(config->pwr_irq, (int_handler)sdhci_int_handler, (void *)config);\n\tMmioWrite32 (0xBFFD0148, 0x4D4D4425);'),
+    ('\tunmask_interrupt(config->pwr_irq);',
+     '\tMmioWrite32 (0xBFFD0148, 0x4D4D4426);\n\tunmask_interrupt(config->pwr_irq);\n\tMmioWrite32 (0xBFFD0148, 0x4D4D4427);'),
+]
+for old, new in repls:
+    if s.count(old) != 1:
+        print('MISSING sdhci_msm_init trace anchor:', old[:55])
+        sys.exit(1)
+    s = s.replace(old, new)
+with open(p, 'w') as f:
+    f.write(s)
+
 # 6. target MMC library: SD slot 2, direct-MMIO GPIO96 power, 50 MHz, no HS200
 p = f'{pkg}/Library/TargetMmcSdhciLib/QcomTargetMmcSdhciLib.c'
 with open(p) as f:
