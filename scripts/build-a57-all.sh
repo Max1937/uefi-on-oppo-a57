@@ -205,6 +205,37 @@ if 'gHardwareInterruptProtocolGuid' not in s.split('[Depex]')[-1]:
 with open(p, 'w') as f:
     f.write(s)
 
+# 5b. MMCHS driver: explicitly init clock/gpio globals (RELEASE skips ctors)
+#     and add fixed-address diagnostics at 0xBFFD0130..0x13C
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/MMCHS.c'
+with open(p) as f:
+    s = f.read()
+old = "  // let the target register MMC devices\n  LibQcomTargetMmcSdhciInit (PlatformCallbackInitSlot);\n\n  return EFI_SUCCESS;"
+new = "  // [a57] RELEASE skips library constructors; gClock/gGpioTlmm are NULL.\n  MmioWrite32 (0xBFFD0130, (UINT32)(UINTN)gClock);\n  ClockImplLibInitialize ();\n  MmioWrite32 (0xBFFD0134, (UINT32)(UINTN)gClock);\n  GpioTlmmImplLibInitialize ();\n  MmioWrite32 (0xBFFD0138, 0x4D4D4300);\n  LibQcomTargetMmcSdhciInit (PlatformCallbackInitSlot);\n  MmioWrite32 (0xBFFD0138, 0x4D4D4307);\n  return EFI_SUCCESS;"
+if s.count(old) != 1:
+    print('MISSING MMCHSInitialize block')
+    sys.exit(1)
+s = s.replace(old, new)
+old = "  // initialize MMC device\n  struct mmc_device *dev = mmc_init (config);\n  if (dev == NULL) {\n    return NULL;\n  }"
+new = "  // initialize MMC device\n  MmioWrite32 (0xBFFD013C, 0x4D4D4305);\n  struct mmc_device *dev = mmc_init (config);\n  MmioWrite32 (0xBFFD013C, 0x4D4D4306);\n  if (dev == NULL) {\n    MmioWrite32 (0xBFFD013C, 0x4D4D43E5);\n    return NULL;\n  }"
+if s.count(old) != 1:
+    print('MISSING mmc_init block')
+    sys.exit(1)
+s = s.replace(old, new)
+with open(p, 'w') as f:
+    f.write(s)
+
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/MMCHS.h'
+with open(p) as f:
+    s = f.read()
+anchor = '#include <Library/QcomPlatformMmcLib.h>\n'
+if anchor not in s:
+    print('MISSING MMCHS.h include anchor')
+    sys.exit(1)
+s = s.replace(anchor, '#include <Library/QcomClockLib.h>\n#include <Library/QcomGpioTlmmLib.h>\n' + anchor)
+with open(p, 'w') as f:
+    f.write(s)
+
 # 6. target MMC library: SD slot 2, direct-MMIO GPIO96 power, 50 MHz, no HS200
 p = f'{pkg}/Library/TargetMmcSdhciLib/QcomTargetMmcSdhciLib.c'
 with open(p) as f:
