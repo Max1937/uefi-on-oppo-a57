@@ -407,6 +407,76 @@ if n != 1:
 with open(p, 'w') as f:
     f.write(s)
 
+# 6f2. mmc_sdhci.c: force single-block CMD17 reads to avoid Auto CMD12
+#      timeout (multiblock CMD18 fails on this SDHCI).  Loop CMD17 per block.
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/mmc_sdhci.c'
+with open(p) as f:
+    s = f.read()
+old = '''	if (num_blocks == 1)
+		cmd.cmd_index = CMD17_READ_SINGLE_BLOCK;
+	else
+		cmd.cmd_index = CMD18_READ_MULTIPLE_BLOCK;'''
+new = '''	// [a57] always use single-block CMD17 (CMD18+Auto CMD12 times out here)
+	cmd.cmd_index = CMD17_READ_SINGLE_BLOCK;'''
+if old not in s:
+    print('MISSING CMD17/18 selection block')
+    sys.exit(1)
+s = s.replace(old, new)
+# Force cmd23_support off so no multiblock hints
+s = s.replace('cmd.cmd23_support = dev->card.scr.cmd23_support;', 'cmd.cmd23_support = 0;')
+s = s.replace('cmd.cmd23_support = 0x1;', 'cmd.cmd23_support = 0;')
+
+# Also force num_blocks=1 at send time so the controller programs a single
+# block transfer (CMD17), matching the single-block command index.
+old = '\tcmd.data.num_blocks = num_blocks;'
+new = '\tcmd.data.num_blocks = 1;  // [a57] single-block only'
+if old not in s:
+    print('MISSING num_blocks assignment')
+    sys.exit(1)
+s = s.replace(old, new)
+with open(p, 'w') as f:
+    f.write(s)
+
+# MMCHS.c: rewrite mmc_read to loop one 512-byte block at a time (CMD17),
+# so multi-block reads become a series of reliable single-block reads.
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/MMCHS.c'
+with open(p) as f:
+    s = f.read()
+old = '''  while (data_len > read_size) {
+    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), (read_size / block_size));
+    if (ret)
+    {
+      DEBUG((EFI_D_ERROR, "Failed Reading block @ %x\n",(UINTN) (data_addr / block_size)));
+      return ret;
+    }
+    sptr += read_size;
+    data_addr += read_size;
+    data_len -= read_size;
+  }
+
+  if (data_len)
+    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), (data_len / block_size));
+'''
+new = '''  // [a57] read one block at a time (CMD17) to avoid Auto CMD12 timeouts
+  while (data_len >= block_size) {
+    ret = mmc_sdhci_read(Instance->MmcDev, (VOID *)sptr, (data_addr / block_size), 1);
+    if (ret)
+    {
+      DEBUG((EFI_D_ERROR, "Failed Reading block @ %x\n",(UINTN) (data_addr / block_size)));
+      return ret;
+    }
+    sptr += block_size;
+    data_addr += block_size;
+    data_len -= block_size;
+  }
+'''
+if old not in s:
+    print('MISSING mmc_read loop block')
+    sys.exit(1)
+s = s.replace(old, new)
+with open(p, 'w') as f:
+    f.write(s)
+
 # 6g. QcomPlatformMmcLib: clock set failures must not ASSERT(0) (would hang
 #     the whole firmware if a requested rate is not in the SoC clock table).
 p = f'{pkg}/Library/PlatformMmcLib/QcomPlatformMmcLib.c'
