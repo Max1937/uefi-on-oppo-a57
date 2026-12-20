@@ -40,6 +40,9 @@
   MicroLibC|MSM8909Pkg/Library/MicroLibC/MicroLibC.inf
   StrLib|MSM8909Pkg/Library/StrLib/StrLib.inf
 
+  # Use APCS watchdog for reset (PSCI SYSTEM_RESET does not reboot via lk2nd)
+  ResetSystemLib|Platform/OPPO/msm8937/A57ResetSystemLib/A57ResetSystemLib.inf
+
 [PcdsFeatureFlag.common]
   gA57MmcTokenSpaceGuid.PcdMmcHs200Caps|FALSE
 
