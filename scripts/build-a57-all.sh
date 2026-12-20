@@ -236,6 +236,56 @@ s = s.replace(anchor, '#include <Library/QcomClockLib.h>\n#include <Library/Qcom
 with open(p, 'w') as f:
     f.write(s)
 
+# 5c. sdhci.c: bound the clock-stability wait (unbounded loop hangs the whole
+#     firmware if sdc2 clock never becomes stable) and add stage traces.
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/sdhci.c'
+with open(p) as f:
+    s = f.read()
+old = '\t/* Check for clock stable */\n\twhile (!(REG_READ16(host, SDHCI_CLK_CTRL_REG) & SDHCI_CLK_STABLE));\n'
+new = ('\t/* Check for clock stable (bounded) */\n'
+       '\t{\n'
+       '\t\tUINT32 a57_to = 100000;\n'
+       '\t\tMmioWrite32 (0xBFFD0140, 0x4D4D4401);\n'
+       '\t\twhile (!(REG_READ16(host, SDHCI_CLK_CTRL_REG) & SDHCI_CLK_STABLE)) {\n'
+       '\t\t\tif (--a57_to == 0) {\n'
+       '\t\t\t\tMmioWrite32 (0xBFFD0140, 0x4D4D44E1);\n'
+       '\t\t\t\treturn 1;\n'
+       '\t\t\t}\n'
+       '\t\t\tgBS->Stall (1);\n'
+       '\t\t}\n'
+       '\t\tMmioWrite32 (0xBFFD0140, 0x4D4D4402);\n'
+       '\t}\n')
+if old not in s:
+    print('MISSING clock-stable loop in sdhci.c')
+    sys.exit(1)
+s = s.replace(old, new)
+with open(p, 'w') as f:
+    f.write(s)
+
+# mmc_sdhci.c: stage traces inside mmc_host_init
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/mmc_sdhci.c'
+with open(p) as f:
+    s = f.read()
+repls = [
+    ('\tLibQcomPlatformMmcClockInit(cfg->slot);',
+     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4410);\n\tLibQcomPlatformMmcClockInit(cfg->slot);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4411);'),
+    ('\tLibQcomPlatformMmcClockConfig(cfg->slot, cfg->max_clk_rate);',
+     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4412);\n\tLibQcomPlatformMmcClockConfig(cfg->slot, cfg->max_clk_rate);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4413);'),
+    ('\tsdhci_msm_init(host, data);',
+     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4414);\n\tsdhci_msm_init(host, data);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4415);'),
+    ('\tsdhci_init(host);',
+     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4416);\n\tsdhci_init(host);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4417);'),
+    ('\tmmc_ret = sdhci_clk_supply(host, SDHCI_CLK_400KHZ);',
+     '\tMmioWrite32 (0xBFFD0144, 0x4D4D4418);\n\tmmc_ret = sdhci_clk_supply(host, SDHCI_CLK_400KHZ);\n\tMmioWrite32 (0xBFFD0144, 0x4D4D4419);'),
+]
+for old, new in repls:
+    if s.count(old) != 1:
+        print('MISSING mmc_host_init trace anchor:', old[:50])
+        sys.exit(1)
+    s = s.replace(old, new)
+with open(p, 'w') as f:
+    f.write(s)
+
 # 6. target MMC library: SD slot 2, direct-MMIO GPIO96 power, 50 MHz, no HS200
 p = f'{pkg}/Library/TargetMmcSdhciLib/QcomTargetMmcSdhciLib.c'
 with open(p) as f:
