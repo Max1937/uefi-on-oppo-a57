@@ -444,6 +444,24 @@ if n != 1:
 with open(p, 'w') as f:
     f.write(s)
 
+# 6f3. MMCHS.c: manual cache maintenance - replace mmc_read with a version
+#      that does cache-line-aligned invalidate before and after each CMD17 read.
+import base64 as _b64
+p = f'{pkg}/Drivers/SdhciMMCHSDxe/MMCHS.c'
+with open(p) as f:
+    s = f.read()
+_new_mmc_read = _b64.b64decode(
+    'U1RBVElDIFVJTlQzMiBtbWNfcmVhZChCSU9fSU5TVEFOQ0UgKkluc3RhbmNlLCBVSU5UNjQgZGF0YV9hZGRyLCBVSU5UMzIgKm91dCwgVUlOVDMyIGRhdGFfbGVuKQp7CiAgVUlOVDMyIHJldCA9IDA7CiAgVUlOVDMyIGJsb2NrX3NpemU7CiAgVUlOVDggKnNwdHIgPSAoVUlOVDggKilvdXQ7CgogIGJsb2NrX3NpemUgPSBJbnN0YW5jZS0+QmxvY2tNZWRpYS5CbG9ja1NpemU7CgogIEFTU0VSVCghKGRhdGFfYWRkciAlIGJsb2NrX3NpemUpKTsKICBBU1NFUlQoIShkYXRhX2xlbiAlIGJsb2NrX3NpemUpKTsKCiAgLy8gW2E1N10gbWFudWFsIGNhY2hlIG1haW50ZW5hbmNlOiBpbnZhbGlkYXRlIHRoZSBkZXN0aW5hdGlvbiByYW5nZSBCRUZPUkUKICAvLyB0aGUgRE1BIHdyaXRlIHNvIG5vIHN0YWxlIGxpbmVzIGV4aXN0LCB0aGVuIGludmFsaWRhdGUgYWdhaW4gQUZURVIgZWFjaAogIC8vIGJsb2NrIHNvIHRoZSBDUFUgc2VlcyB0aGUgYnl0ZXMgdGhlIGNvbnRyb2xsZXIgd3JvdGUuICBSb3VuZCB0byA2NC1ieXRlCiAgLy8gY2FjaGUtbGluZSBib3VuZGFyaWVzIGFzIHJlcXVpcmVkIGJ5IEludmFsaWRhdGVEYXRhQ2FjaGVSYW5nZSgpLgogIHsKICAgIFVJTlROIHN0YXJ0ID0gKFVJTlROKXNwdHIgJiB+KChVSU5UTikweDNGKTsKICAgIFVJTlROIGVuZCAgID0gKCgoVUlOVE4pc3B0ciArIGRhdGFfbGVuICsgMHgzRikgJiB+KChVSU5UTikweDNGKSk7CiAgICBJbnZhbGlkYXRlRGF0YUNhY2hlUmFuZ2UgKChWT0lEICopc3RhcnQsIGVuZCAtIHN0YXJ0KTsKICB9CgogIHdoaWxlIChkYXRhX2xlbiA+PSBibG9ja19zaXplKSB7CiAgICAvLyBvbmUgYmxvY2sgYXQgYSB0aW1lIChDTUQxNykKICAgIHJldCA9IG1tY19zZGhjaV9yZWFkKEluc3RhbmNlLT5NbWNEZXYsIChWT0lEICopc3B0ciwgKGRhdGFfYWRkciAvIGJsb2NrX3NpemUpLCAxKTsKICAgIGlmIChyZXQpIHsKICAgICAgREVCVUcoKEVGSV9EX0VSUk9SLCAiRmFpbGVkIFJlYWRpbmcgYmxvY2sgQCAleFxuIiwgKFVJTlROKShkYXRhX2FkZHIgLyBibG9ja19zaXplKSkpOwogICAgICByZXR1cm4gcmV0OwogICAgfQogICAgewogICAgICBVSU5UTiBzdGFydCA9IChVSU5UTilzcHRyICYgfigoVUlOVE4pMHgzRik7CiAgICAgIFVJTlROIGVuZCAgID0gKCgoVUlOVE4pc3B0ciArIGJsb2NrX3NpemUgKyAweDNGKSAmIH4oKFVJTlROKTB4M0YpKTsKICAgICAgSW52YWxpZGF0ZURhdGFDYWNoZVJhbmdlICgoVk9JRCAqKXN0YXJ0LCBlbmQgLSBzdGFydCk7CiAgICB9CiAgICBzcHRyICs9IGJsb2NrX3NpemU7CiAgICBkYXRhX2FkZHIgKz0gYmxvY2tfc2l6ZTsKICAgIGRhdGFfbGVuIC09IGJsb2NrX3NpemU7CiAgfQoKICByZXR1cm4gcmV0Owp9'
+).decode('utf-8')
+_pat = re.compile(r'STATIC UINT32 mmc_read\(BIO_INSTANCE \*Instance.*?\n\}\n', re.S)
+s, _n = _pat.subn(lambda m: _new_mmc_read + '\n', s, count=1)
+if _n != 1:
+    print('MISSING mmc_read function for cache patch')
+    sys.exit(1)
+with open(p, 'w') as f:
+    f.write(s)
+print('manual cache maintenance mmc_read installed')
+
 # 6g. QcomPlatformMmcLib: clock set failures must not ASSERT(0) (would hang
 #     the whole firmware if a requested rate is not in the SoC clock table).
 p = f'{pkg}/Library/PlatformMmcLib/QcomPlatformMmcLib.c'
