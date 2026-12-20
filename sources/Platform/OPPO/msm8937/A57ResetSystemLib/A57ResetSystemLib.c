@@ -16,7 +16,6 @@
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
-#include <Library/ResetSystemLib.h>
 
 //
 // APCS watchdog (MSM8937), verified against downstream watchdog_v2.c:
