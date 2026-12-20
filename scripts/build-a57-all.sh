@@ -214,12 +214,16 @@ with open(p) as f:
 #     GpioTlmmImplLib's global tlmm_set_pull_ctrl symbol.  gGpioTlmm is NULL in
 #     our RELEASE build, so route all pin config through these local helpers.
 s = s.replace('tlmm_set_pull_ctrl', 'a57_tlmm_set_pull_ctrl')
-s = s.replace('static void tlmm_set_pins', 'static void a57_tlmm_set_pins')
-s = s.replace('tlmm_set_pins(', 'a57_tlmm_set_pins(')
+s = s.replace('static void tlmm_set_pins(struct tlmm_cfgs *cfg)',
+              'static void a57_tlmm_set_pins(struct tlmm_cfgs *cfg)')
+s = s.replace('tlmm_set_pins(&pull_cfgs[i])', 'a57_tlmm_set_pins(&pull_cfgs[i])')
 s = s.replace('gGpioTlmm->a57_tlmm_set_pull_ctrl', 'a57_tlmm_set_pull_ctrl')
 s = s.replace('gGpioTlmm->tlmm_set_hdrive_ctrl', 'a57_tlmm_set_pull_ctrl')
 if 'gGpioTlmm' in s:
     print('ERROR: gGpioTlmm still referenced')
+    sys.exit(1)
+if 'a57_a57_' in s:
+    print('ERROR: double prefix in TLMM helper rename')
     sys.exit(1)
 
 # 6b. SDC1 offsets -> SDC2 offsets
